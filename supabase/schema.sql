@@ -1,0 +1,338 @@
+-- =====================================================================
+-- מבנה מסד הנתונים של התיק הרפואי המשפחתי (PostgreSQL / Supabase)
+-- זהו העתק מלא של כל ה-migrations שהוחלו על הפרויקט, לפי הסדר.
+-- להקמת המערכת מחדש בפרויקט Supabase חדש: להריץ את הקובץ כולו ב-SQL Editor.
+-- =====================================================================
+
+-- ---------- 1. core_access_and_audit ----------
+create table public.allowed_emails (
+  email text primary key check (email = lower(trim(email)) and email like '%@%'),
+  display_name text,
+  role text not null default 'member' check (role in ('admin','member','viewer','limited')),
+  active boolean not null default true,
+  added_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- כתובת המייל של המשתמש המחובר — רק אם נכנס דרך Google (גרסה סופית, מתוך migration 4)
+create or replace function public.my_email() returns text
+language sql stable set search_path = public as $$
+  select case
+    when coalesce(auth.jwt()->'app_metadata'->'providers', '[]'::jsonb) ? 'google'
+      or auth.jwt()->'app_metadata'->>'provider' = 'google'
+    then lower(coalesce(auth.jwt()->>'email',''))
+    else '' end
+$$;
+
+create or replace function public.my_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.allowed_emails where email = public.my_email() and active
+$$;
+
+create or replace function public.can_read() returns boolean
+language sql stable set search_path = public as $$
+  select coalesce(public.my_role() in ('admin','member','viewer'), false)
+$$;
+
+create or replace function public.can_read_basic() returns boolean
+language sql stable set search_path = public as $$
+  select public.my_role() is not null
+$$;
+
+create or replace function public.can_write() returns boolean
+language sql stable set search_path = public as $$
+  select coalesce(public.my_role() in ('admin','member'), false)
+$$;
+
+create or replace function public.is_admin() returns boolean
+language sql stable set search_path = public as $$
+  select coalesce(public.my_role() = 'admin', false)
+$$;
+
+create or replace function public.whoami() returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'email', public.my_email(),
+    'role', (select role from public.allowed_emails where email = public.my_email() and active),
+    'display_name', (select display_name from public.allowed_emails where email = public.my_email())
+  )
+$$;
+
+alter table public.allowed_emails enable row level security;
+create policy allowed_select on public.allowed_emails for select to authenticated using (public.can_read_basic());
+create policy allowed_insert on public.allowed_emails for insert to authenticated with check (public.is_admin());
+create policy allowed_update on public.allowed_emails for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy allowed_delete on public.allowed_emails for delete to authenticated using (public.is_admin());
+
+create or replace function public.keep_one_admin() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.allowed_emails where role = 'admin' and active) then
+    raise exception 'חייב להישאר לפחות מנהל פעיל אחד';
+  end if;
+  return null;
+end $$;
+create constraint trigger allowed_keep_admin after update or delete on public.allowed_emails
+  deferrable initially deferred for each row execute function public.keep_one_admin();
+
+create or replace function public.allowed_touch() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.email := lower(trim(new.email));
+  new.updated_at := now();
+  if tg_op = 'INSERT' then new.added_by := public.my_email(); end if;
+  return new;
+end $$;
+create trigger allowed_touch before insert or update on public.allowed_emails
+  for each row execute function public.allowed_touch();
+
+create table public.audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor text,
+  table_name text not null,
+  row_id text,
+  action text not null,
+  changed_fields text[],
+  old_data jsonb,
+  new_data jsonb
+);
+create index audit_log_at_idx on public.audit_log (at desc);
+create index audit_log_row_idx on public.audit_log (table_name, row_id);
+alter table public.audit_log enable row level security;
+create policy audit_select on public.audit_log for select to authenticated using (public.can_read());
+
+create or replace function public.audit_row() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_action text := lower(tg_op);
+  v_old jsonb; v_new jsonb; v_fields text[];
+begin
+  if tg_op in ('UPDATE','DELETE') then v_old := to_jsonb(old); end if;
+  if tg_op in ('INSERT','UPDATE') then v_new := to_jsonb(new); end if;
+  if tg_op = 'UPDATE' then
+    select array_agg(k) into v_fields from jsonb_object_keys(v_new) k
+      where k not in ('updated_at','updated_by','version') and v_new->k is distinct from v_old->k;
+    if v_fields is null then return null; end if;
+    if (v_old ? 'deleted_at') then
+      if v_old->>'deleted_at' is null and v_new->>'deleted_at' is not null then v_action := 'soft_delete';
+      elsif v_old->>'deleted_at' is not null and v_new->>'deleted_at' is null then v_action := 'restore';
+      end if;
+    end if;
+  end if;
+  insert into public.audit_log(actor, table_name, row_id, action, changed_fields, old_data, new_data)
+  values (nullif(public.my_email(),''), tg_table_name, coalesce(v_new->>'id', v_old->>'id', v_new->>'email', v_old->>'email'),
+          v_action, v_fields, v_old, v_new);
+  return null;
+end $$;
+
+create trigger audit_allowed after insert or update or delete on public.allowed_emails
+  for each row execute function public.audit_row();
+
+create or replace function public.touch_row() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.created_by := nullif(public.my_email(),'');
+    new.updated_at := now();
+    new.updated_by := new.created_by;
+    new.version := 1;
+  else
+    new.created_at := old.created_at;
+    new.created_by := old.created_by;
+    new.updated_at := now();
+    new.updated_by := nullif(public.my_email(),'');
+    new.version := old.version + 1;
+    if new.deleted_at is not null and old.deleted_at is null then
+      new.deleted_by := new.updated_by;
+    elsif new.deleted_at is null then
+      new.deleted_by := null;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- ---------- 2. medical_tables ----------
+create table public.patient_profile (
+  id uuid primary key default gen_random_uuid(),
+  singleton boolean not null default true unique check (singleton),
+  full_name text, birth_date date, id_number text, hmo text default 'כללית',
+  diagnosis text, diagnosis_date date, diagnosis_details text,
+  allergies text, blood_type text, background_conditions text,
+  current_status text, open_questions text, notes text
+);
+
+create table public.institutions (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, kind text, address text, phone text, email text, website text, notes text
+);
+
+create table public.doctors (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null, specialty text, institution_id uuid references public.institutions(id),
+  is_private boolean not null default false, is_key boolean not null default false,
+  phone text, email text, address text, notes text
+);
+
+create table public.contacts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, category text, organization text, phone text, phone2 text,
+  email text, address text, notes text
+);
+
+create table public.events (
+  id uuid primary key default gen_random_uuid(),
+  event_date date not null, event_time time, event_type text not null, title text,
+  doctor_id uuid references public.doctors(id), institution_id uuid references public.institutions(id),
+  purpose text, what_done text, doctor_said text, summary text, conclusions text,
+  recommendations text, tests_required text, treatments_recommended text, followup_due date,
+  escorts text, notes text,
+  source_type text not null default 'family' check (source_type in ('document','family','ai','doctor')),
+  verification text not null default 'verified' check (verification in ('verified','pending','uncertain','conflicting','missing'))
+);
+create index events_date_idx on public.events (event_date desc);
+
+create table public.treatment_lines (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, treatment_type text, protocol text, start_date date, end_date date,
+  status text not null default 'active' check (status in ('planned','active','completed','stopped')),
+  intent text, doctor_id uuid references public.doctors(id), institution_id uuid references public.institutions(id),
+  notes text
+);
+
+create table public.treatment_cycles (
+  id uuid primary key default gen_random_uuid(),
+  line_id uuid not null references public.treatment_lines(id),
+  cycle_number int not null check (cycle_number > 0),
+  planned_date date, actual_date date,
+  status text not null default 'planned' check (status in ('planned','given','postponed','cancelled')),
+  postpone_reason text, pre_tests text, side_effects text, post_instructions text,
+  next_planned_date date, escorts text, event_id uuid references public.events(id), notes text,
+  source_type text not null default 'family' check (source_type in ('document','family','ai','doctor')),
+  verification text not null default 'verified' check (verification in ('verified','pending','uncertain','conflicting','missing'))
+);
+
+create table public.cycle_drugs (
+  id uuid primary key default gen_random_uuid(),
+  cycle_id uuid not null references public.treatment_cycles(id),
+  drug_name text not null, dose text, unit text, route text, notes text
+);
+
+create table public.medications (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, purpose text, dose text, frequency text, route text,
+  start_date date, end_date date,
+  status text not null default 'active' check (status in ('active','stopped','planned')),
+  prescribed_by uuid references public.doctors(id), dose_changes text, notes text,
+  source_type text not null default 'family' check (source_type in ('document','family','ai','doctor')),
+  verification text not null default 'verified' check (verification in ('verified','pending','uncertain','conflicting','missing'))
+);
+
+create table public.side_effects (
+  id uuid primary key default gen_random_uuid(),
+  report_date date not null, description text not null, severity text, duration text,
+  reported_to_doctor boolean not null default false, doctor_response text,
+  cycle_id uuid references public.treatment_cycles(id), medication_id uuid references public.medications(id),
+  notes text
+);
+
+create table public.documents (
+  id uuid primary key default gen_random_uuid(),
+  title text not null, doc_date date, category text,
+  doctor_id uuid references public.doctors(id), institution_id uuid references public.institutions(id),
+  event_id uuid references public.events(id), cycle_id uuid references public.treatment_cycles(id),
+  storage_path text not null unique, file_name text not null, mime_type text, size_bytes bigint,
+  sha256 text, notes text
+);
+create index documents_sha_idx on public.documents (sha256);
+create index documents_date_idx on public.documents (doc_date desc);
+
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null default 'task', title text not null,
+  start_at timestamptz, all_day boolean not null default false, due_date date,
+  location text, doctor_id uuid references public.doctors(id), institution_id uuid references public.institutions(id),
+  responsible text, escort text, needs_prep boolean not null default false,
+  prep_instructions text, bring_documents text,
+  status text not null default 'pending' check (status in ('pending','scheduled','done','postponed','cancelled')),
+  remind_days int[] not null default '{3,1,0}', related_event_id uuid references public.events(id),
+  done_at timestamptz, notes text
+);
+create index tasks_start_idx on public.tasks (start_at);
+
+create table public.daily_logs (
+  id uuid primary key default gen_random_uuid(),
+  log_date date not null, feeling text, energy smallint check (energy between 1 and 5),
+  appetite text, sleep text, symptoms text, pain text, notes text
+);
+
+do $$
+declare t text;
+  basic text[] := array['institutions','doctors','contacts','tasks'];
+begin
+  foreach t in array array['patient_profile','institutions','doctors','contacts','events','treatment_lines',
+    'treatment_cycles','cycle_drugs','medications','side_effects','documents','tasks','daily_logs'] loop
+    execute format('alter table public.%I
+      add column created_at timestamptz not null default now(),
+      add column created_by text,
+      add column updated_at timestamptz not null default now(),
+      add column updated_by text,
+      add column version int not null default 1,
+      add column deleted_at timestamptz,
+      add column deleted_by text', t);
+    execute format('create trigger touch before insert or update on public.%I for each row execute function public.touch_row()', t);
+    execute format('create trigger audit after insert or update or delete on public.%I for each row execute function public.audit_row()', t);
+    execute format('alter table public.%I enable row level security', t);
+    if t = any(basic) then
+      execute format('create policy sel on public.%I for select to authenticated using (public.can_read_basic())', t);
+    else
+      execute format('create policy sel on public.%I for select to authenticated using (public.can_read())', t);
+    end if;
+    execute format('create policy ins on public.%I for insert to authenticated with check (public.can_write())', t);
+    execute format('create policy upd on public.%I for update to authenticated using (public.can_write()) with check (public.can_write())', t);
+    execute format('create policy del on public.%I for delete to authenticated using (public.is_admin())', t);
+    execute format('alter publication supabase_realtime add table public.%I', t);
+  end loop;
+end $$;
+
+create unique index cycles_unique_num on public.treatment_cycles (line_id, cycle_number) where deleted_at is null;
+
+create or replace function public.documents_protect() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.storage_path is distinct from old.storage_path or new.sha256 is distinct from old.sha256
+     or new.size_bytes is distinct from old.size_bytes then
+    raise exception 'אסור לשנות את הקובץ המקורי של מסמך';
+  end if;
+  return new;
+end $$;
+create trigger documents_protect before update on public.documents for each row execute function public.documents_protect();
+
+alter publication supabase_realtime add table public.allowed_emails;
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('documents','documents', false, 52428800)
+on conflict (id) do nothing;
+
+create policy docs_read on storage.objects for select to authenticated
+  using (bucket_id = 'documents' and public.can_read());
+create policy docs_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'documents' and public.can_write());
+create policy docs_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'documents' and public.is_admin());
+
+-- ---------- 3. tighten_function_grants ----------
+revoke execute on function public.audit_row(), public.keep_one_admin(), public.touch_row(),
+  public.allowed_touch(), public.documents_protect() from public, anon, authenticated;
+revoke execute on function public.my_role(), public.whoami(), public.my_email(), public.can_read(),
+  public.can_read_basic(), public.can_write(), public.is_admin() from public, anon;
+grant execute on function public.my_role(), public.whoami(), public.my_email(), public.can_read(),
+  public.can_read_basic(), public.can_write(), public.is_admin() to authenticated;
+
+-- ---------- 4. require_google_identity ----------
+-- (הוטמע בתחילת הקובץ: my_email מכירה רק זהויות שנכנסו דרך Google.)
+
+-- ---------- הוספת המנהל הראשון (להריץ פעם אחת, עם כתובת ה-Gmail של המנהל) ----------
+-- insert into public.allowed_emails (email, display_name, role) values ('your.name@gmail.com', 'השם שלך', 'admin');

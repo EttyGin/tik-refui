@@ -1,0 +1,7 @@
+# קבצים מקומיים שלא עולים ל-GitHub
+*.local.txt
+*.local.*
+dist/
+__pycache__/
+.DS_Store
+Thumbs.db
