@@ -29,5 +29,16 @@
   <div id="app"><div class="boot">טוען את התיק הרפואי…</div></div>
   <noscript>יש להפעיל JavaScript כדי להשתמש במערכת.</noscript>
   <script type="module" src="js/app.js"></script>
+  <script>
+    // אם הטעינה נתקעה (קובץ שלא נטען בגלל תקלת רשת) — ניסיון חוזר אוטומטי אחד, ואחר כך כפתור.
+    setTimeout(function () {
+      if (window.__booted) return;
+      var tried = sessionStorage.getItem('bootRetry');
+      if (!tried) { sessionStorage.setItem('bootRetry', '1'); location.reload(); return; }
+      sessionStorage.removeItem('bootRetry');
+      document.getElementById('app').innerHTML = '<div class="boot"><div style="text-align:center">הטעינה לא הושלמה בגלל תקלת רשת.<br><br><button class="btn primary" onclick="location.reload()">לנסות שוב</button></div></div>';
+    }, 12000);
+    addEventListener('load', function () { setTimeout(function () { if (window.__booted) sessionStorage.removeItem('bootRetry'); }, 3000); });
+  </script>
 </body>
 </html>

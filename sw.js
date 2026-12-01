@@ -1,14 +1,36 @@
-// Service Worker: שומר את קבצי האפליקציה במכשיר כדי שתיפתח גם בלי אינטרנט.
+// Service Worker: שומר את קבצי האפליקציה במכשיר כדי שתיפתח גם בלי אינטרנט, ומנסה שוב בקשות שנכשלו.
 // הנתונים עצמם לא נשמרים כאן (הם נשמרים ב-IndexedDB ע"י האפליקציה). בקשות ל-Supabase לעולם לא נשמרות במטמון.
-const VERSION = 'v0.1.0';
+// לשנות את VERSION בכל עדכון של קבצי האפליקציה.
+const VERSION = 'v0.1.2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/lib.js', 'js/config.js', 'js/schema.js', 'js/components.js', 'js/derive.js', 'js/reminders.js',
   'js/pages/dashboard.js', 'js/pages/status.js', 'js/pages/timeline.js', 'js/pages/treatments.js', 'js/pages/medications.js',
   'js/pages/doctors.js', 'js/pages/documents.js', 'js/pages/calendar.js', 'js/pages/dailylog.js', 'js/pages/family.js',
   'js/pages/history.js', 'js/pages/settings.js'];
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// בקשה עם ניסיונות חוזרים כשהשרת מחזיר שגיאה זמנית (5xx) או כשאין תשובה
+async function fetchRetry(req, tries = 4) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(req, i ? { cache: 'no-store' } : undefined);
+      if (res.status < 500) return res;
+      last = res;
+    } catch (e) { last = e; }
+    await sleep(400 * (i + 1));
+  }
+  if (last instanceof Response) return last;
+  throw last;
+}
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    // כל קובץ בנפרד, כדי שכישלון של קובץ אחד לא יבטל את כל ההתקנה
+    await Promise.all(SHELL.map(async u => { try { const r = await fetchRetry(new Request(u, { cache: 'reload' })); if (r.ok) await c.put(u, r); } catch { } }));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -20,12 +42,14 @@ self.addEventListener('fetch', e => {
   const isLib = url.hostname === 'cdn.jsdelivr.net' || url.hostname.includes('fonts.g');
   if (isLib) {
     // ספריות עם גרסה קבועה: מהמטמון קודם
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return res; })));
+    e.respondWith(caches.match(e.request).then(r => r || fetchRetry(e.request).then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); } return res; })));
     return;
   }
   if (url.origin === location.origin) {
-    // קבצי האפליקציה: מהרשת קודם (כדי לקבל עדכונים), ואם אין חיבור — מהמטמון
-    e.respondWith(fetch(e.request).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return res; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+    // קבצי האפליקציה: מהרשת קודם (כדי לקבל עדכונים), ואם נכשל — מהמטמון
+    e.respondWith(fetchRetry(e.request).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return res; }
+      return caches.match(e.request).then(r => r || res);
+    }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
   }
 });

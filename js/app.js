@@ -144,7 +144,15 @@ function App() {
 
 export { Shell, NAV };
 
+window.__booted = true; // כל קבצי האפליקציה נטענו
 if (!window.__MR_TEST__) {
   render(html`<${App} />`, document.getElementById('app'));
-  if ('serviceWorker' in navigator && !isLocal) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && !isLocal) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      // גרסה חדשה הותקנה — ריענון אוטומטי פעם אחת כדי להציג אותה
+      let refreshed = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!refreshed && navigator.serviceWorker.controller) { refreshed = true; toast('הותקנה גרסה חדשה של האפליקציה'); } });
+      setInterval(() => reg.update().catch(() => { }), 60 * 60 * 1000);
+    }).catch(() => { });
+  }
 }
