@@ -14,9 +14,11 @@ import { Family } from './pages/family.js';
 import { History } from './pages/history.js';
 import { Settings } from './pages/settings.js';
 import { startReminders } from './reminders.js';
+import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
   ['dashboard', 'לוח בקרה', '🏠', Dashboard],
+  ['review', 'ממתין לאישור', '✅', Review],
   ['status', 'מצב רפואי נוכחי', '🩺', Status],
   ['timeline', 'ציר זמן', '📜', Timeline],
   ['treatments', 'טיפולים', '💉', Treatments],
@@ -70,12 +72,13 @@ function Shell() {
   const allowed = s.can('read') ? NAV : NAV.filter(n => LIMITED.includes(n[0]));
   const cur = allowed.find(n => n[0] === route[0]) || allowed[0];
   const Page = cur[3];
+  const pendingCount = s.can('read') ? pendingItems().length : 0;
   useEffect(() => { setMenu(false); document.title = `${cur[1]} · התיק הרפואי של ${PATIENT_LABEL}`; }, [route.join('/')]);
   useEffect(() => { if (s.conflicts.length) { const c = s.conflicts.shift(); showConflict(c); } }, [s.conflicts.length]);
   return html`<div class=${'shell ' + (menu ? 'menu-open' : '')}>
     <aside class="side" aria-label="תפריט ראשי">
       <div class="brand"><img src="icons/icon.svg" alt="" width="34" height="34" /><div><b>התיק הרפואי</b><small>של ${PATIENT_LABEL}</small></div></div>
-      <nav>${allowed.map(([k, l, i]) => html`<a href=${'#/' + k} class=${k === cur[0] ? 'active' : ''}><span class="ni">${i}</span>${l}</a>`)}</nav>
+      <nav>${allowed.map(([k, l, i]) => html`<a href=${'#/' + k} class=${k === cur[0] ? 'active' : ''}><span class="ni">${i}</span>${l}${k === 'review' && pendingCount > 0 ? html`<span class="nav-count">${pendingCount}</span>` : ''}</a>`)}</nav>
       <div class="side-foot">
         <div class="me"><b>${s.me.display_name || s.me.email.split('@')[0]}</b><small dir="ltr">${s.me.email}</small></div>
         <button class="link small" onClick=${async () => { await store.clearLocal(); await sb.auth.signOut(); }}>יציאה</button>

@@ -177,6 +177,16 @@ input[type=date], input[type=time], input[type=datetime-local], input[type=email
 .doc-chip:hover { background: #d9e3fb; } .doc-chip.small { font-size: .8rem; padding: .15rem .45rem; margin: 1px; }
 .selbar { position: sticky; top: 56px; z-index: 5; display: flex; gap: .6rem; align-items: center; background: #12344d; color: #fff; padding: .5rem .8rem; border-radius: 10px; }
 
+/* review */
+.nav-count { margin-inline-start: auto; background: #e8a33d; color: #1d2733; font-size: .75rem; font-weight: 700; border-radius: 99px; padding: 0 .45rem; }
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.review-item { display: flex; gap: .7rem; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid #8aa4bd; border-radius: 10px; padding: .7rem .8rem; }
+.review-item.v-conflicting { border-inline-start-color: var(--danger); } .review-item.v-uncertain, .review-item.v-missing { border-inline-start-color: var(--warn); }
+.review-item.sel { background: var(--primary-soft); }
+.review-item p { margin: .2rem 0; }
+.review-actions { display: flex; flex-direction: column; gap: .35rem; flex: none; }
+@media (max-width: 760px) { .review-item { flex-wrap: wrap; } .review-actions { flex-direction: row; width: 100%; } }
+
 /* calendar */
 .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .task { display: flex; gap: .6rem; align-items: center; background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--primary); border-radius: 10px; padding: .55rem .7rem; }

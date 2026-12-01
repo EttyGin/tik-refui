@@ -67,7 +67,7 @@ export function Dashboard() {
   ${!p.diagnosis_date && !s.rows('events').length && html`<div class="note info">
     <b>ברוכים הבאים לתיק הרפואי!</b> כדאי להתחיל כך: (1) <a href="#/status">למלא את פרטי האבחנה</a>, (2) <a href="#/doctors">להוסיף את הרופאים</a>,
     (3) <a href="#/treatments">להזין את קווי הטיפול והמחזורים</a>, (4) <a href="#/documents">להעלות מסמכים</a>, (5) <a href="#/family">להוסיף את בני המשפחה</a>.</div>`}
-  ${pendingVerify > 0 && html`<div class="note warn">יש ${pendingVerify} רשומות שעדיין לא סומנו כמאומתות. כדאי לעבור עליהן מול המסמכים המקוריים.</div>`}
+  ${pendingVerify > 0 && html`<div class="note warn">יש ${pendingVerify} רשומות שעדיין לא אומתו מול המסמכים. <a href="#/review"><b>למסך "ממתין לאישור" ←</b></a></div>`}
 
   <div class="stats">
     <div class="stat"><small>גילוי המחלה</small><b>${p.diagnosis_date ? fmtDate(p.diagnosis_date) : '—'}</b><span>${p.diagnosis || 'לא הוזנה אבחנה'}</span></div>
