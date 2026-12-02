@@ -299,3 +299,8 @@ legend { font-weight: 500; padding: 0 .3rem; }
 .photo-up .row-fields { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
 .photo-up .row-fields label { display: grid; gap: .1rem; font-size: .82rem; color: var(--muted); }
 .photo-up.s-done { opacity: .6; }
+
+/* כפתור רענון ופס "גרסה חדשה" */
+.refresh-btn { font-size: 1.1rem; }
+.update-bar { display: block; width: 100%; font: inherit; font-weight: 600; text-align: center; cursor: pointer; border: 0; padding: .6rem 1rem; background: var(--primary, #1f5f8b); color: #fff; position: sticky; top: 50px; z-index: 19; }
+.update-bar:hover { filter: brightness(1.1); }

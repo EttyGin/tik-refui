@@ -37,6 +37,21 @@ const LIMITED = ['dashboard', 'doctors', 'calendar'];
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
+// גרסה חדשה הותקנה ברקע — מציגים פס "לחצו לרענון"
+let updateReady = false;
+const updateListeners = new Set();
+function markUpdateReady() { updateReady = true; updateListeners.forEach(f => f()); }
+async function refreshApp() {
+  try { const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch { }
+  location.reload();
+}
+function UpdateBar() {
+  const [, tick] = useState(0);
+  useEffect(() => { const l = () => tick(x => x + 1); updateListeners.add(l); return () => updateListeners.delete(l); }, []);
+  if (!updateReady) return null;
+  return html`<button class="update-bar" onClick=${refreshApp}>✨ יש גרסה חדשה של האפליקציה — לחצו כאן לרענון</button>`;
+}
+
 function Login({ err }) {
   const [busy, setBusy] = useState(false);
   const google = async () => {
@@ -94,7 +109,9 @@ function Shell() {
         <span class=${'sync ' + (s.online ? 'on' : 'off')} title=${s.lastSync ? 'סנכרון אחרון: ' + fmtDateTime(s.lastSync) : ''}>
           ${s.online ? (s.queue.length ? `⏳ ${s.queue.length} ממתינים` : '● מסונכרן') : '○ ללא חיבור'}
         </span>
+        <button class="icon-btn refresh-btn" onClick=${refreshApp} title="רענון — טעינת הגרסה והנתונים העדכניים" aria-label="רענון">🔄</button>
       </div>
+      <${UpdateBar} />
       <main class="content"><${Page} route=${route} /></main>
     </div>
   </div>`;
@@ -147,17 +164,18 @@ function App() {
   return html`${body}<${ModalHost} /><${Toasts} />`;
 }
 
-export { Shell, NAV };
+export { Shell, NAV, markUpdateReady };
 
 window.__booted = true; // כל קבצי האפליקציה נטענו
 if (!window.__MR_TEST__) {
   render(html`<${App} />`, document.getElementById('app'));
   if ('serviceWorker' in navigator && !isLocal) {
+    const hadController = !!navigator.serviceWorker.controller; // בהתקנה ראשונה אין "גרסה חדשה"
     navigator.serviceWorker.register('sw.js').then(reg => {
-      // גרסה חדשה הותקנה — ריענון אוטומטי פעם אחת כדי להציג אותה
-      let refreshed = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!refreshed && navigator.serviceWorker.controller) { refreshed = true; toast('הותקנה גרסה חדשה של האפליקציה'); } });
-      setInterval(() => reg.update().catch(() => { }), 60 * 60 * 1000);
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) markUpdateReady(); });
+      // בדיקת עדכונים: כל 15 דקות, וגם בכל פעם שחוזרים לאפליקציה
+      setInterval(() => reg.update().catch(() => { }), 15 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => { }); });
     }).catch(() => { });
   }
 }
