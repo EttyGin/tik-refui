@@ -50,6 +50,14 @@ export function Settings() {
           if (error) throw new Error(`המסמך "${d.title}": ${error.message}`);
           zip.file(`מסמכים-מקוריים/${d.storage_path}`, blob);
         }
+        const mem = (data.memories || []).filter(m => m.storage_path);
+        let j = 0;
+        for (const m of mem) {
+          setBusy(`מוריד תמונות וכתבים ${++j}/${mem.length}…`);
+          const { data: blob, error } = await sb.storage.from('memories').download(m.storage_path);
+          if (error) throw new Error(`"${m.title || m.file_name}": ${error.message}`);
+          zip.file(`אלבום-וכתבים/${m.storage_path}`, blob);
+        }
       }
       zip.file('קרא-אותי.txt', `גיבוי מלא של התיק הרפואי המשפחתי\nתאריך: ${fmtDateTime(new Date().toISOString())}\n\n• database.json – כל הנתונים במבנה מלא (לשחזור או להעברה למערכת אחרת)\n• טבלאות-CSV – כל טבלה כקובץ שנפתח באקסל\n• מסמכים-מקוריים – הקבצים המקוריים, לפי הנתיב שמופיע בעמודה storage_path\n\nמומלץ לשמור את הקובץ במקום מוגן (למשל תיקייה פרטית בגוגל דרייב) כי הוא מכיל מידע רפואי רגיש.`);
       setBusy('דוחס…');

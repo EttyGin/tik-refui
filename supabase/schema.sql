@@ -336,3 +336,48 @@ grant execute on function public.my_role(), public.whoami(), public.my_email(), 
 
 -- ---------- הוספת המנהל הראשון (להריץ פעם אחת, עם כתובת ה-Gmail של המנהל) ----------
 -- insert into public.allowed_emails (email, display_name, role) values ('your.name@gmail.com', 'השם שלך', 'admin');
+
+-- ---------- 5. memories_album: אלבום תמונות וכתבים מהתקופה ----------
+create table public.memories (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null default 'photo' check (kind in ('photo','writing')),
+  item_date date,
+  title text,
+  caption text,
+  body text,
+  author text,
+  storage_path text unique, thumb_path text,
+  file_name text, mime_type text, size_bytes bigint, sha256 text,
+  event_id uuid references public.events(id),
+  notes text,
+  created_at timestamptz not null default now(), created_by text,
+  updated_at timestamptz not null default now(), updated_by text,
+  version int not null default 1, deleted_at timestamptz, deleted_by text
+);
+create index memories_date_idx on public.memories (item_date);
+create index memories_sha_idx on public.memories (sha256);
+create trigger touch before insert or update on public.memories for each row execute function public.touch_row();
+create trigger audit after insert or update or delete on public.memories for each row execute function public.audit_row();
+alter table public.memories enable row level security;
+create policy sel on public.memories for select to authenticated using (public.can_read());
+create policy ins on public.memories for insert to authenticated with check (public.can_write());
+create policy upd on public.memories for update to authenticated using (public.can_write()) with check (public.can_write());
+create policy del on public.memories for delete to authenticated using (public.is_admin());
+alter publication supabase_realtime add table public.memories;
+
+create or replace function public.memories_protect() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if old.storage_path is not null and (new.storage_path is distinct from old.storage_path or new.sha256 is distinct from old.sha256) then
+    raise exception 'אסור לשנות את הקובץ המקורי';
+  end if;
+  return new;
+end $$;
+create trigger memories_protect before update on public.memories for each row execute function public.memories_protect();
+revoke execute on function public.memories_protect() from public, anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('memories','memories', false, 52428800) on conflict (id) do nothing;
+create policy mem_read on storage.objects for select to authenticated using (bucket_id = 'memories' and public.can_read());
+create policy mem_insert on storage.objects for insert to authenticated with check (bucket_id = 'memories' and public.can_write());
+create policy mem_delete on storage.objects for delete to authenticated using (bucket_id = 'memories' and public.is_admin());

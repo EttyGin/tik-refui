@@ -1,12 +1,12 @@
 // Service Worker: שומר את קבצי האפליקציה במכשיר כדי שתיפתח גם בלי אינטרנט, ומנסה שוב בקשות שנכשלו.
 // הנתונים עצמם לא נשמרים כאן (הם נשמרים ב-IndexedDB ע"י האפליקציה). בקשות ל-Supabase לעולם לא נשמרות במטמון.
 // לשנות את VERSION בכל עדכון של קבצי האפליקציה.
-const VERSION = 'v0.2.1';
+const VERSION = 'v0.2.2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/lib.js', 'js/config.js', 'js/schema.js', 'js/components.js', 'js/derive.js', 'js/reminders.js',
   'js/pages/dashboard.js', 'js/pages/status.js', 'js/pages/timeline.js', 'js/pages/treatments.js', 'js/pages/medications.js',
   'js/pages/doctors.js', 'js/pages/documents.js', 'js/pages/calendar.js', 'js/pages/dailylog.js', 'js/pages/family.js',
-  'js/pages/history.js', 'js/pages/settings.js', 'js/pages/review.js'];
+  'js/pages/history.js', 'js/pages/settings.js', 'js/pages/review.js', 'js/pages/album.js'];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // בקשה עם ניסיונות חוזרים כשהשרת מחזיר שגיאה זמנית (5xx) או כשאין תשובה

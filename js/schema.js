@@ -270,6 +270,18 @@ export const TABLES = {
       { k: 'notes', label: 'הערות', type: 'textarea' },
     ],
   },
+  memories: {
+    label: 'פריט באלבום', fields: [
+      { k: 'kind', label: 'סוג', type: 'select', options: [['photo', 'תמונה'], ['writing', 'כתבה / טור']], def: 'photo' },
+      { k: 'item_date', label: 'תאריך', type: 'date' },
+      { k: 'title', label: 'כותרת', type: 'text' },
+      { k: 'caption', label: 'כיתוב מתחת לתמונה', type: 'textarea' },
+      { k: 'author', label: 'מי כתב / צילם', type: 'text' },
+      { k: 'body', label: 'הטקסט המלא', type: 'textarea' },
+      { k: 'event_id', label: 'קשור לאירוע בציר הזמן', type: 'ref', ref: 'events' },
+      { k: 'notes', label: 'הערות', type: 'textarea' },
+    ],
+  },
   daily_logs: {
     label: 'דיווח מצב', fields: [
       { k: 'log_date', label: 'תאריך', type: 'date', required: true },
@@ -285,13 +297,13 @@ export const TABLES = {
 };
 
 export const ALL_TABLES = ['patient_profile', 'institutions', 'doctors', 'contacts', 'events', 'treatment_lines',
-  'treatment_cycles', 'cycle_drugs', 'medications', 'side_effects', 'documents', 'tasks', 'daily_logs'];
+  'treatment_cycles', 'cycle_drugs', 'medications', 'side_effects', 'documents', 'tasks', 'daily_logs', 'memories'];
 
 export const TABLE_LABELS = {
   patient_profile: 'פרטי מטופל', institutions: 'מוסדות', doctors: 'רופאים', contacts: 'אנשי קשר',
   events: 'ציר זמן', treatment_lines: 'קווי טיפול', treatment_cycles: 'מחזורי טיפול', cycle_drugs: 'תרופות במחזור',
   medications: 'תרופות', side_effects: 'תופעות לוואי', documents: 'מסמכים', tasks: 'יומן ומשימות',
-  daily_logs: 'יומן מצב', allowed_emails: 'משתמשים מורשים',
+  daily_logs: 'יומן מצב', memories: 'אלבום וכתבים', allowed_emails: 'משתמשים מורשים',
 };
 
 export const label = (opts, v) => {

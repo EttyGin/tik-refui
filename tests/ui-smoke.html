@@ -62,6 +62,10 @@ put('tasks', { title: 'לקבוע בדיקה לדוגמה', kind: 'schedule', st
 put('tasks', { title: 'תוצאות לדוגמה', kind: 'results', status: 'pending', start_at: iso(-3), remind_days: [0] });
 put('daily_logs', { log_date: d(-1), feeling: 'סביר', energy: 3, appetite: 'חלקי', symptoms: 'עייפות, בחילה' });
 put('daily_logs', { log_date: d(-3), feeling: 'טוב', energy: 4, appetite: 'טוב', symptoms: 'עייפות' });
+put('memories', { kind: 'photo', item_date: d(-60), caption: 'תמונה לדוגמה – כיתוב קצר מתחת לתמונה', author: 'אח', storage_path: 'test/p1.jpg', mime_type: 'image/jpeg', size_bytes: 300000 });
+put('memories', { kind: 'photo', item_date: d(-58), caption: '', author: 'בודק', storage_path: 'test/p2.jpg', mime_type: 'image/jpeg', size_bytes: 250000 });
+put('memories', { kind: 'writing', item_date: d(-30), title: 'טור לדוגמה', author: 'אח', body: 'פסקה ראשונה של טור לדוגמה.\nפסקה שנייה, קצת יותר ארוכה, כדי לראות איך נחתך הקטע בתצוגה המקדימה של הכרטיס באלבום.' });
+put('memories', { kind: 'photo', caption: 'תמונה בלי תאריך', storage_path: 'test/p3.jpg', mime_type: 'image/jpeg' });
 store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
 
 // שמירה בזיכרון בלבד

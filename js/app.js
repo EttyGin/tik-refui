@@ -9,6 +9,7 @@ import { Medications } from './pages/medications.js';
 import { Doctors } from './pages/doctors.js';
 import { Documents } from './pages/documents.js';
 import { Calendar } from './pages/calendar.js';
+import { Album } from './pages/album.js';
 import { DailyLog } from './pages/dailylog.js';
 import { Family } from './pages/family.js';
 import { History } from './pages/history.js';
@@ -25,6 +26,7 @@ const NAV = [
   ['medications', 'תרופות ותופעות לוואי', '💊', Medications],
   ['doctors', 'רופאים ואנשי קשר', '👨‍⚕️', Doctors],
   ['documents', 'מסמכים', '📁', Documents],
+  ['album', 'אלבום וכתבים', '🖼️', Album],
   ['calendar', 'יומן ומשימות', '📅', Calendar],
   ['dailylog', 'יומן מצב', '📝', DailyLog],
   ['family', 'בני משפחה', '👨‍👩‍👦', Family],
