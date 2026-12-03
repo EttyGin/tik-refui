@@ -64,16 +64,9 @@ function refOptions(table) {
 
 // שם להצגה של אדם: ישן נשמר כמייל של משתמש, חדש נשמר כשם חופשי
 export const personName = v => !v ? '' : v.includes('@') ? store.userName(v) : v;
-// שמות לבחירה מהירה: משתמשי המערכת + מי שכבר ליווה לפי האירועים והמשימות
-export function familyNames() {
-  const names = new Set(store.users.filter(u => u.active && u.display_name && u.display_name !== 'מנהל ראשי').map(u => u.display_name));
-  for (const e of store.rows('events')) for (const p of (e.escorts || '').split(/[+,;/]| ו(?=[א-ת])/)) {
-    const n = p.replace(/\(.*?\)/g, '').trim();
-    if (n && n.length <= 12 && !/טלפוני|הבן|משפחה|נכד/.test(n)) names.add(n);
-  }
-  for (const t of store.rows('tasks')) if (t.escort) names.add(personName(t.escort));
-  return [...names].sort((a, b) => a.localeCompare(b, 'he'));
-}
+// רשימת המלווים הקבועה, בסדר שהמשפחה קבעה ("אחר" מוצג ככפתור נפרד לשם חופשי)
+export const FAMILY_ESCORTS = ['יחזקאל', 'אהרלה', 'ישראל', 'דוד', 'צביקה', 'רובי', 'איציק', 'צביקה של איציק'];
+export const familyNames = () => FAMILY_ESCORTS;
 
 // ---------- שדה בטופס ----------
 export function Field({ f, value, onInput }) {

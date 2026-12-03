@@ -27,14 +27,16 @@ const NEEDS_ESCORT = ['doctor_appt', 'treatment', 'blood_test', 'pet_ct', 'ct', 
 function EscortForm({ t }) {
   const [v, setV] = useState(personName(t.escort));
   const names = familyNames();
+  const [other, setOther] = useState(!!v && !names.includes(v));
   const save = async val => {
     try { await store.save('tasks', { escort: (val || '').trim() || null }, t); closeModal(); toast(val ? `${val} ילווה את אבא` : 'המלווה הוסר'); }
     catch (e) { e instanceof ConflictError ? showConflict(e) : toast(errText(e), 'err'); }
   };
   return html`<p class="muted small">${t.title}${t.start_at ? ' · ' + taskWhen(t) : ''}</p>
-    <div class="chips-btns">${names.map(n => html`<button type="button" class=${'btn small' + (n === v ? ' primary' : '')} onClick=${() => save(n)}>${n}</button>`)}</div>
-    <label class="field"><span>או שם אחר</span><input type="text" value=${v} onInput=${e => setV(e.target.value)} placeholder="למשל: נהג, מטפל…" /></label>
-    <div class="form-actions"><button class="btn primary" onClick=${() => save(v)}>שמירה</button>
+    <div class="chips-btns">${names.map(n => html`<button type="button" class=${'btn small' + (n === v && !other ? ' primary' : '')} onClick=${() => save(n)}>${n}</button>`)}
+      <button type="button" class=${'btn small' + (other ? ' primary' : '')} onClick=${() => { setOther(true); if (names.includes(v)) setV(''); }}>אחר</button></div>
+    ${other && html`<label class="field"><span>שם המלווה</span><input type="text" value=${v} onInput=${e => setV(e.target.value)} placeholder="למשל: נהג, מטפל…" ref=${el => el && !el.dataset.f && (el.dataset.f = 1, el.focus())} /></label>`}
+    <div class="form-actions">${other && html`<button class="btn primary" onClick=${() => save(v)}>שמירה</button>`}
       ${t.escort && html`<button class="btn" onClick=${() => save('')}>הסרת המלווה</button>`}
       <button class="btn" onClick=${closeModal}>ביטול</button></div>`;
 }
