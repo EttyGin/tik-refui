@@ -62,6 +62,19 @@ function refOptions(table) {
   return rows.map(r => [r.id, refLabel(table, r.id)]);
 }
 
+// שם להצגה של אדם: ישן נשמר כמייל של משתמש, חדש נשמר כשם חופשי
+export const personName = v => !v ? '' : v.includes('@') ? store.userName(v) : v;
+// שמות לבחירה מהירה: משתמשי המערכת + מי שכבר ליווה לפי האירועים והמשימות
+export function familyNames() {
+  const names = new Set(store.users.filter(u => u.active && u.display_name && u.display_name !== 'מנהל ראשי').map(u => u.display_name));
+  for (const e of store.rows('events')) for (const p of (e.escorts || '').split(/[+,;/]| ו(?=[א-ת])/)) {
+    const n = p.replace(/\(.*?\)/g, '').trim();
+    if (n && n.length <= 12 && !/טלפוני|הבן|משפחה|נכד/.test(n)) names.add(n);
+  }
+  for (const t of store.rows('tasks')) if (t.escort) names.add(personName(t.escort));
+  return [...names].sort((a, b) => a.localeCompare(b, 'he'));
+}
+
 // ---------- שדה בטופס ----------
 export function Field({ f, value, onInput }) {
   const id = 'f_' + f.k;
@@ -86,6 +99,8 @@ export function Field({ f, value, onInput }) {
         <option value="">— לא נקבע —</option>
         ${store.users.filter(u => u.active).map(u => html`<option value=${u.email}>${u.display_name || u.email}</option>`)}
       </select>`; break;
+    case 'person': input = html`<input type="text" ...${common} list=${id + '_list'} placeholder="שם, או בחירה מהרשימה" value=${personName(value)} onInput=${e => onInput(e.target.value.trim() || null)} />
+        <datalist id=${id + '_list'}>${familyNames().map(n => html`<option value=${n} />`)}</datalist>`; break;
     case 'days': input = html`<input type="text" inputmode="numeric" ...${common} value=${Array.isArray(value) ? value.join(', ') : ''}
         onInput=${e => onInput(e.target.value.split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n >= 0))} />`; break;
     default: input = html`<input type=${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'} ...${common} value=${value ?? ''} onInput=${e => onInput(e.target.value)} />`;

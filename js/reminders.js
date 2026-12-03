@@ -10,7 +10,7 @@ function due() {
     if (!OPEN_STATUSES.includes(t.status)) continue;
     const d = taskDate(t); if (!d) continue;
     const left = daysBetween(today, d);
-    const mineOrAll = !t.responsible || t.responsible === store.me.email || t.escort === store.me.email;
+    const mineOrAll = !t.responsible || t.responsible === store.me.email || t.escort === store.me.email || (t.escort && t.escort === store.me.display_name);
     if (!mineOrAll) continue;
     if ((t.remind_days || []).includes(left)) out.push({ key: `${t.id}:${left}:${today}`, title: left === 0 ? `היום: ${t.title}` : left === 1 ? `מחר: ${t.title}` : `בעוד ${left} ימים: ${t.title}`, body: [taskWhen(t), t.location, t.needs_prep && 'נדרשת הכנה מוקדמת!', t.bring_documents && 'להביא: ' + t.bring_documents].filter(Boolean).join(' · '), url: '#/calendar' });
     else if (left < 0 && left >= -14 && t.kind === 'results') out.push({ key: `${t.id}:late:${today}`, title: `תוצאות שעדיין לא התקבלו: ${t.title}`, body: `היו אמורות להגיע לפני ${-left} ימים`, url: '#/calendar/tasks' });

@@ -1,6 +1,6 @@
 import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, taskWhen, toISODate, todayISO, taskDate, HEB_DAYS, HEB_MONTHS, parseDate, matches, toast, errText, downloadBlob } from '../lib.js';
 import { TASK_KINDS, TASK_STATUS, label, icon } from '../schema.js';
-import { PageHead, AddBtn, editRecord, Empty, Search, refLabel, showConflict } from '../components.js';
+import { PageHead, AddBtn, editRecord, Empty, Search, refLabel, showConflict, openModal, closeModal, personName, familyNames } from '../components.js';
 import { ConflictError } from '../lib.js';
 import { OPEN_STATUSES } from '../derive.js';
 import { DocChip } from './documents.js';
@@ -21,6 +21,25 @@ async function setStatus(t, status) {
   catch (e) { e instanceof ConflictError ? showConflict(e) : toast(errText(e), 'err'); }
 }
 
+// סוגי משימות שבהם אבא יוצא מהבית וצריך מלווה
+const NEEDS_ESCORT = ['doctor_appt', 'treatment', 'blood_test', 'pet_ct', 'ct', 'followup', 'private', 'schedule'];
+
+function EscortForm({ t }) {
+  const [v, setV] = useState(personName(t.escort));
+  const names = familyNames();
+  const save = async val => {
+    try { await store.save('tasks', { escort: (val || '').trim() || null }, t); closeModal(); toast(val ? `${val} ילווה את אבא` : 'המלווה הוסר'); }
+    catch (e) { e instanceof ConflictError ? showConflict(e) : toast(errText(e), 'err'); }
+  };
+  return html`<p class="muted small">${t.title}${t.start_at ? ' · ' + taskWhen(t) : ''}</p>
+    <div class="chips-btns">${names.map(n => html`<button type="button" class=${'btn small' + (n === v ? ' primary' : '')} onClick=${() => save(n)}>${n}</button>`)}</div>
+    <label class="field"><span>או שם אחר</span><input type="text" value=${v} onInput=${e => setV(e.target.value)} placeholder="למשל: נהג, מטפל…" /></label>
+    <div class="form-actions"><button class="btn primary" onClick=${() => save(v)}>שמירה</button>
+      ${t.escort && html`<button class="btn" onClick=${() => save('')}>הסרת המלווה</button>`}
+      <button class="btn" onClick=${closeModal}>ביטול</button></div>`;
+}
+const pickEscort = t => openModal('🤝 מי ילווה את אבא?', html`<${EscortForm} t=${t} />`);
+
 function TaskCard({ t, showDate = true }) {
   const late = OPEN_STATUSES.includes(t.status) && taskDate(t) && taskDate(t) < todayISO();
   const docs = taskDocs(t);
@@ -29,7 +48,9 @@ function TaskCard({ t, showDate = true }) {
     <div class="ri-main" onClick=${() => editRecord('tasks', t)}>
       <b>${t.title}</b>
       <small>${[showDate && (t.start_at ? taskWhen(t) : t.due_date ? 'יעד: ' + fmtDate(t.due_date) : 'ללא מועד'), !showDate && t.start_at && (t.all_day ? 'שעה לא ידועה' : fmtTime(t.start_at)), label(TASK_KINDS, t.kind), t.location, refLabel('doctors', t.doctor_id) || refLabel('institutions', t.institution_id)].filter(Boolean).join(' · ')}</small>
-      <small>${t.responsible && html`<span class="who">👤 אחראי: ${store.userName(t.responsible)}</span>`} ${t.escort && html`<span class="who">🤝 מלווה: ${store.userName(t.escort)}</span>`}
+      ${NEEDS_ESCORT.includes(t.kind) && html`<div class=${'escort-line' + (t.escort ? '' : ' empty')}>🤝 מלווה: ${t.escort ? html`<b>${personName(t.escort)}</b>` : html`<span>עדיין לא נקבע</span>`}
+        ${store.can('write') && t.status !== 'done' && t.status !== 'cancelled' && html`<button type="button" class="link small" onClick=${e => { e.stopPropagation(); pickEscort(t); }}>${t.escort ? 'שינוי' : 'מי ילווה? לחצו לבחירה'}</button>`}</div>`}
+      <small>${t.responsible && html`<span class="who">👤 אחראי: ${store.userName(t.responsible)}</span>`} ${t.escort && !NEEDS_ESCORT.includes(t.kind) && html`<span class="who">🤝 מלווה: ${personName(t.escort)}</span>`}
         ${t.needs_prep && html`<span class="badge v-uncertain">נדרשת הכנה</span>`} ${late && html`<span class="badge v-conflicting">באיחור</span>`}</small>
       ${t.doctor_request && html`<div class="task-request"><b>🩺 הרופא ביקש:</b>${'\n'}${t.doctor_request}</div>`}
       ${docs.length > 0 && html`<div class="task-docs"><span class="muted small">📄 לפי המסמך:</span> ${docs.map(d => html`<${DocChip} d=${d} small />`)}</div>`}
@@ -46,7 +67,7 @@ function icsExport(tasks) {
   tasks.filter(t => t.start_at).forEach(t => {
     lines.push('BEGIN:VEVENT', `UID:${t.id}@medical-record`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(t.start_at)}`, `DTEND:${stamp(new Date(new Date(t.start_at).getTime() + 3600e3))}`,
       `SUMMARY:${esc(t.title)}`, `LOCATION:${esc(t.location || refLabel('institutions', t.institution_id))}`,
-      `DESCRIPTION:${esc([t.prep_instructions && 'הכנה: ' + t.prep_instructions, t.bring_documents && 'להביא: ' + t.bring_documents, t.escort && 'מלווה: ' + store.userName(t.escort)].filter(Boolean).join('\n'))}`);
+      `DESCRIPTION:${esc([t.prep_instructions && 'הכנה: ' + t.prep_instructions, t.bring_documents && 'להביא: ' + t.bring_documents, t.escort && 'מלווה: ' + personName(t.escort)].filter(Boolean).join('\n'))}`);
     (t.remind_days || []).forEach(d => lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(t.title)}`, `TRIGGER:-P${d}D${d === 0 ? 'T2H' : ''}`.replace('-P0DT2H', '-PT2H'), 'END:VALARM'));
     lines.push('END:VEVENT');
   });

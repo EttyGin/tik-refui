@@ -317,3 +317,5 @@ legend { font-weight: 500; padding: 0 .3rem; }
 .about-counts li.todo a { background: var(--warn-soft); border-color: #f2dca8; }
 .about-counts li.ok a { background: var(--ok-soft); }
 .task-request { margin-top: .35rem; padding: .45rem .65rem; background: var(--info-soft); border-inline-start: 3px solid var(--primary); border-radius: 6px; font-size: .9rem; white-space: pre-line; line-height: 1.5; }
+.escort-line { margin-top: .3rem; font-size: .9rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.escort-line.empty span { color: var(--warn); font-weight: 600; }

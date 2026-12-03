@@ -261,7 +261,7 @@ export const TABLES = {
       { k: 'doctor_id', label: 'רופא', type: 'ref', ref: 'doctors' },
       { k: 'institution_id', label: 'מוסד', type: 'ref', ref: 'institutions' },
       { k: 'responsible', label: 'אחראי על המשימה', type: 'member' },
-      { k: 'escort', label: 'מי מלווה את אבא', type: 'member' },
+      { k: 'escort', label: 'מי מלווה את אבא', type: 'person' },
       { k: 'doctor_request', label: 'מה בדיוק הרופא ביקש (מהמסמך)', type: 'textarea' },
       { k: 'needs_prep', label: 'נדרשת הכנה מוקדמת', type: 'bool' },
       { k: 'prep_instructions', label: 'הנחיות הכנה מהרופא', type: 'textarea' },
