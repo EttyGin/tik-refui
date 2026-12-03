@@ -14,6 +14,7 @@ import { DailyLog } from './pages/dailylog.js';
 import { Family } from './pages/family.js';
 import { History } from './pages/history.js';
 import { Settings } from './pages/settings.js';
+import { About } from './pages/about.js';
 import { startReminders } from './reminders.js';
 import { Review, pendingItems } from './pages/review.js';
 
@@ -31,6 +32,7 @@ const NAV = [
   ['dailylog', 'יומן מצב', '📝', DailyLog],
   ['family', 'בני משפחה', '👨‍👩‍👦', Family],
   ['history', 'היסטוריה ושחזור', '🕓', History],
+  ['about', 'מדריך למשפחה', 'ℹ️', About],
   ['settings', 'גיבוי, ייצוא והגדרות', '⚙️', Settings],
 ];
 const LIMITED = ['dashboard', 'doctors', 'calendar'];

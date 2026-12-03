@@ -3,5 +3,5 @@
 // ההגנה על המידע נעשית במסד הנתונים עצמו (הרשאות ברמת השורה + רשימת מיילים מורשים).
 export const SUPABASE_URL = 'https://xhjnxczsvopduttqlkqm.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_ILpKfu0pgKDCc-BgnryKtA_tYk_wdhF';
-export const APP_VERSION = '0.2.4';
+export const APP_VERSION = '0.2.5';
 export const PATIENT_LABEL = 'אבא';
