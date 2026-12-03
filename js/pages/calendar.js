@@ -31,6 +31,7 @@ function TaskCard({ t, showDate = true }) {
       <small>${[showDate && (t.start_at ? taskWhen(t) : t.due_date ? 'יעד: ' + fmtDate(t.due_date) : 'ללא מועד'), !showDate && t.start_at && (t.all_day ? 'שעה לא ידועה' : fmtTime(t.start_at)), label(TASK_KINDS, t.kind), t.location, refLabel('doctors', t.doctor_id) || refLabel('institutions', t.institution_id)].filter(Boolean).join(' · ')}</small>
       <small>${t.responsible && html`<span class="who">👤 אחראי: ${store.userName(t.responsible)}</span>`} ${t.escort && html`<span class="who">🤝 מלווה: ${store.userName(t.escort)}</span>`}
         ${t.needs_prep && html`<span class="badge v-uncertain">נדרשת הכנה</span>`} ${late && html`<span class="badge v-conflicting">באיחור</span>`}</small>
+      ${t.doctor_request && html`<div class="task-request"><b>🩺 הרופא ביקש:</b>${'\n'}${t.doctor_request}</div>`}
       ${docs.length > 0 && html`<div class="task-docs"><span class="muted small">📄 לפי המסמך:</span> ${docs.map(d => html`<${DocChip} d=${d} small />`)}</div>`}
     </div>
     ${store.can('write') && html`<select class=${'status-sel st-' + t.status} value=${t.status} onChange=${e => setStatus(t, e.target.value)} aria-label="סטטוס">${TASK_STATUS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>`}
