@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>הדגמה – תיק רפואי משפחתי (נתונים מדומים)</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <style>
+    .demo-banner { position: fixed; bottom: 0; inset-inline: 0; z-index: 100; background: #8a4b00; color: #fff; text-align: center; padding: .5rem 1rem; font-weight: 600; font-size: .9rem; }
+    body { padding-bottom: 2.6rem; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "https://cdn.jsdelivr.net/npm/preact@10.24.3/+esm",
+      "preact/hooks": "https://cdn.jsdelivr.net/npm/preact@10.24.3/hooks/+esm",
+      "htm": "https://cdn.jsdelivr.net/npm/htm@3.1.1/+esm",
+      "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm",
+      "jszip": "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm"
+    }
+  }
+  </script>
+  <script>window.__MR_TEST__ = true;</script>
+</head>
+<body>
+<!--
+  דף הדגמה ציבורי: מציג את מסכי המערכת עם נתונים מדומים בלבד (לא מידע אמיתי של אף אחד).
+  לא מתחבר לחשבון ולא כותב לשרת — כל "שמירה" נשמרת רק בזיכרון הדפדפן עד רענון.
+  נועד לגורמי סינון (כמו נטפרי) שרוצים לראות איך המערכת נראית בלי גישה לתיק האמיתי.
+-->
+<div id="app"></div>
+<div class="demo-banner">דף הדגמה · כל הנתונים כאן מדומים ואינם של אדם אמיתי · שינויים לא נשמרים</div>
+<script type="module">
+import { html, render, store, toISODate } from '/js/lib.js';
+import { ModalHost } from '/js/components.js';
+import { Toasts } from '/js/lib.js';
+import { Shell } from '/js/app.js';
+
+const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return toISODate(x); };
+const iso = (n, h = 10) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+const meta = (o) => ({ id: o.id || crypto.randomUUID(), created_at: iso(-30), created_by: 'demo@example.com', updated_at: iso(-30), updated_by: 'demo@example.com', version: 1, deleted_at: null, ...o });
+const put = (t, o) => { const r = meta(o); store.t[t].set(r.id, r); return r; };
+
+store.me = { email: 'demo@example.com', role: 'admin', display_name: 'משתמש לדוגמה' };
+store.users = [
+  { email: 'demo@example.com', display_name: 'משתמש לדוגמה', role: 'admin', active: true, created_at: iso(-40) },
+  { email: 'brother@example.com', display_name: 'בן משפחה לדוגמה', role: 'member', active: true, created_at: iso(-39) },
+];
+const inst = put('institutions', { name: 'בית חולים לדוגמה', kind: 'בית חולים', phone: '03-0000000' });
+const onc = put('doctors', { full_name: 'ד״ר לדוגמה א׳', specialty: 'אונקולוגיה', institution_id: inst.id, is_key: true, phone: '050-0000000' });
+put('doctors', { full_name: 'ד״ר לדוגמה ב׳', specialty: 'רפואת משפחה', is_private: true });
+put('patient_profile', { full_name: 'מטופל לדוגמה', diagnosis: 'אבחנה לדוגמה', diagnosis_date: d(-200), hmo: 'קופה לדוגמה', current_status: 'זהו טקסט לדוגמה בלבד. במערכת האמיתית מופיע כאן סיכום המצב הנוכחי.' });
+const e2 = put('events', { event_date: d(-20), event_type: 'oncologist', title: 'ביקור רופא (דוגמה)', doctor_id: onc.id, institution_id: inst.id, summary: 'סיכום לדוגמה', recommendations: 'לבצע בדיקה לדוגמה', followup_due: d(-2), escorts: 'בן משפחה לדוגמה', source_type: 'family', verification: 'pending' });
+put('events', { event_date: d(-200), event_type: 'diagnosis', title: 'אבחון (דוגמה)', source_type: 'document', verification: 'verified' });
+put('events', { event_date: d(-10), event_type: 'pet_ct', title: 'בדיקת הדמיה (דוגמה)', conclusions: 'מסקנה לדוגמה', escorts: 'משתמש לדוגמה', source_type: 'document', verification: 'verified' });
+const line = put('treatment_lines', { name: 'קו טיפול לדוגמה', treatment_type: 'טיפול לדוגמה', status: 'active', start_date: d(-180), doctor_id: onc.id });
+for (let i = 1; i <= 4; i++) {
+  const c = put('treatment_cycles', { line_id: line.id, cycle_number: i, status: i === 4 ? 'planned' : 'given', planned_date: i === 4 ? d(7) : d(-180 + i * 21), actual_date: i < 4 ? d(-180 + i * 21) : null, verification: 'verified', source_type: 'document' });
+  put('cycle_drugs', { cycle_id: c.id, drug_name: 'תרופה א׳', dose: '100', unit: 'mg' });
+}
+put('medications', { name: 'תרופה קבועה (דוגמה)', dose: '5mg', frequency: 'פעם ביום', status: 'active', verification: 'verified', source_type: 'family' });
+put('side_effects', { report_date: d(-5), description: 'עייפות (דוגמה)', severity: 'קלה' });
+put('documents', { title: 'סיכום ביקור (דוגמה)', doc_date: d(-20), category: 'סיכום ביקור', doctor_id: onc.id, event_id: e2.id, storage_path: 'demo/none.pdf', file_name: 'none.pdf', mime_type: 'application/pdf', size_bytes: 120000, sha256: 'x' });
+put('tasks', { title: 'תור לדוגמה', kind: 'doctor_appt', status: 'scheduled', start_at: iso(3), doctor_id: onc.id, responsible: 'brother@example.com', escort: 'demo@example.com', remind_days: [1] });
+put('tasks', { title: 'לקבוע בדיקה (דוגמה)', kind: 'schedule', status: 'pending', due_date: d(5), responsible: 'demo@example.com', remind_days: [1] });
+put('daily_logs', { log_date: d(-1), feeling: 'סביר', energy: 3, appetite: 'חלקי', symptoms: 'עייפות' });
+put('memories', { kind: 'writing', item_date: d(-30), title: 'טור לדוגמה', author: 'בן משפחה לדוגמה', body: 'זהו טקסט לדוגמה בלבד.\nכאן בני המשפחה יכולים לשמור כתבות, טורים ומכתבים מהתקופה.' });
+store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
+
+// שמירה בזיכרון בלבד — שום דבר לא נשלח לשרת
+store.save = async (table, values, original) => {
+  const row = original ? { ...original, ...values, version: original.version + 1, updated_at: new Date().toISOString() } : meta({ ...values });
+  store.t[table].set(row.id, row); store.emit(); return row;
+};
+
+render(html`<${Shell} /><${ModalHost} /><${Toasts} />`, document.getElementById('app'));
+</script>
+</body>
+</html>
