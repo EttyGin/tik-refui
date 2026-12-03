@@ -381,3 +381,7 @@ values ('memories','memories', false, 52428800) on conflict (id) do nothing;
 create policy mem_read on storage.objects for select to authenticated using (bucket_id = 'memories' and public.can_read());
 create policy mem_insert on storage.objects for insert to authenticated with check (bucket_id = 'memories' and public.can_write());
 create policy mem_delete on storage.objects for delete to authenticated using (bucket_id = 'memories' and public.is_admin());
+
+-- ---------- 6. tasks_source_document: קישור ממשימה למסמך שבו הרופא הורה עליה ----------
+alter table public.tasks add column source_document_id uuid references public.documents(id);
+create index tasks_source_doc_idx on public.tasks (source_document_id);

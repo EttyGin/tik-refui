@@ -267,6 +267,7 @@ export const TABLES = {
       { k: 'bring_documents', label: 'מסמכים שצריך להביא', type: 'textarea' },
       { k: 'remind_days', label: 'תזכורת (ימים לפני, מופרד בפסיקים)', type: 'days', def: [3, 1, 0] },
       { k: 'related_event_id', label: 'נובע מאירוע / המלצה', type: 'ref', ref: 'events' },
+      { k: 'source_document_id', label: 'המסמך שבו הרופא הורה על כך', type: 'ref', ref: 'documents' },
       { k: 'notes', label: 'הערות', type: 'textarea' },
     ],
   },

@@ -49,12 +49,14 @@ export function refLabel(table, id) {
     case 'treatment_lines': return r.name;
     case 'treatment_cycles': { const l = store.get('treatment_lines', r.line_id); return `${l ? l.name + ' – ' : ''}מחזור ${r.cycle_number}${r.actual_date || r.planned_date ? ' (' + fmtDate(r.actual_date || r.planned_date) + ')' : ''}`; }
     case 'medications': return r.name;
+    case 'documents': return `${r.doc_date ? fmtDate(r.doc_date) + ' – ' : ''}${(r.title || r.file_name || '').replace(/^20\d\d \d\d \d\d\s+/, '')}`;
     default: return r.name || r.title || r.id;
   }
 }
 function refOptions(table) {
   let rows = store.rows(table);
   if (table === 'events') rows = rows.sort((a, b) => (b.event_date || '').localeCompare(a.event_date || ''));
+  else if (table === 'documents') rows = rows.sort((a, b) => (b.doc_date || '').localeCompare(a.doc_date || ''));
   else if (table === 'treatment_cycles') rows = rows.sort((a, b) => (b.actual_date || b.planned_date || '').localeCompare(a.actual_date || a.planned_date || ''));
   else rows = rows.sort((a, b) => refLabel(table, a.id).localeCompare(refLabel(table, b.id), 'he'));
   return rows.map(r => [r.id, refLabel(table, r.id)]);
@@ -186,7 +188,7 @@ export function Details({ table, row, skip = [] }) {
     return html`<div class=${f.type === 'textarea' ? 'span2' : ''}><dt>${f.label}</dt><dd class="pre">${val}</dd></div>`;
   })}</dl>`;
 }
-export const refHref = (table, id) => ({ doctors: '#/doctors/' + id, events: '#/timeline/' + id, treatment_lines: '#/treatments', treatment_cycles: '#/treatments', institutions: '#/doctors', medications: '#/medications' }[table] || '#/');
+export const refHref = (table, id) => ({ doctors: '#/doctors/' + id, events: '#/timeline/' + id, treatment_lines: '#/treatments', treatment_cycles: '#/treatments', institutions: '#/doctors', medications: '#/medications', documents: '#/documents' }[table] || '#/');
 
 export const Empty = ({ children }) => html`<div class="empty">${children}</div>`;
 export const PageHead = ({ title, sub, children }) => html`<header class="page-head"><div><h1>${title}</h1>${sub && html`<p class="muted">${sub}</p>`}</div><div class="actions">${children}</div></header>`;

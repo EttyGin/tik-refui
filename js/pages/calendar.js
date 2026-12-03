@@ -3,6 +3,16 @@ import { TASK_KINDS, TASK_STATUS, label, icon } from '../schema.js';
 import { PageHead, AddBtn, editRecord, Empty, Search, refLabel, showConflict } from '../components.js';
 import { ConflictError } from '../lib.js';
 import { OPEN_STATUSES } from '../derive.js';
+import { DocChip } from './documents.js';
+
+// המסמכים שמהם נובעת המשימה: המסמך שסומן במפורש, ואם אין — המסמכים של האירוע שממנו היא נובעת
+function taskDocs(t) {
+  const out = [];
+  const src = t.source_document_id && store.get('documents', t.source_document_id);
+  if (src && !src.deleted_at) out.push(src);
+  else if (t.related_event_id) store.rows('documents').filter(d => d.event_id === t.related_event_id).forEach(d => out.push(d));
+  return out;
+}
 
 const addAt = date => editRecord('tasks', null, { defaults: { start_at: date ? new Date(date + 'T09:00').toISOString() : null, status: date ? 'scheduled' : 'pending' } });
 
@@ -13,6 +23,7 @@ async function setStatus(t, status) {
 
 function TaskCard({ t, showDate = true }) {
   const late = OPEN_STATUSES.includes(t.status) && taskDate(t) && taskDate(t) < todayISO();
+  const docs = taskDocs(t);
   return html`<li class=${'task st-' + t.status + (late ? ' late' : '')}>
     <span class="ri-icon">${icon(TASK_KINDS, t.kind)}</span>
     <div class="ri-main" onClick=${() => editRecord('tasks', t)}>
@@ -20,6 +31,7 @@ function TaskCard({ t, showDate = true }) {
       <small>${[showDate && (t.start_at ? taskWhen(t) : t.due_date ? 'יעד: ' + fmtDate(t.due_date) : 'ללא מועד'), !showDate && t.start_at && (t.all_day ? 'שעה לא ידועה' : fmtTime(t.start_at)), label(TASK_KINDS, t.kind), t.location, refLabel('doctors', t.doctor_id) || refLabel('institutions', t.institution_id)].filter(Boolean).join(' · ')}</small>
       <small>${t.responsible && html`<span class="who">👤 אחראי: ${store.userName(t.responsible)}</span>`} ${t.escort && html`<span class="who">🤝 מלווה: ${store.userName(t.escort)}</span>`}
         ${t.needs_prep && html`<span class="badge v-uncertain">נדרשת הכנה</span>`} ${late && html`<span class="badge v-conflicting">באיחור</span>`}</small>
+      ${docs.length > 0 && html`<div class="task-docs"><span class="muted small">📄 לפי המסמך:</span> ${docs.map(d => html`<${DocChip} d=${d} small />`)}</div>`}
     </div>
     ${store.can('write') && html`<select class=${'status-sel st-' + t.status} value=${t.status} onChange=${e => setStatus(t, e.target.value)} aria-label="סטטוס">${TASK_STATUS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>`}
     ${!store.can('write') && html`<span class="badge">${label(TASK_STATUS, t.status)}</span>`}
