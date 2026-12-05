@@ -15,12 +15,14 @@ import { Family } from './pages/family.js';
 import { History } from './pages/history.js';
 import { Settings } from './pages/settings.js';
 import { About } from './pages/about.js';
+import { Lookup } from './pages/lookup.js';
 import { startReminders } from './reminders.js';
 import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
   ['dashboard', 'לוח בקרה', '🏠', Dashboard],
   ['review', 'ממתין לאישור', '✅', Review],
+  ['lookup', 'בירור פרטים', '🔎', Lookup],
   ['status', 'מצב רפואי נוכחי', '🩺', Status],
   ['timeline', 'ציר זמן', '📜', Timeline],
   ['treatments', 'טיפולים', '💉', Treatments],

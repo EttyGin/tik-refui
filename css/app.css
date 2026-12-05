@@ -319,3 +319,25 @@ legend { font-weight: 500; padding: 0 .3rem; }
 .task-request { margin-top: .35rem; padding: .45rem .65rem; background: var(--info-soft); border-inline-start: 3px solid var(--primary); border-radius: 6px; font-size: .9rem; white-space: pre-line; line-height: 1.5; }
 .escort-line { margin-top: .3rem; font-size: .9rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .escort-line.empty span { color: var(--warn); font-weight: 600; }
+
+/* ---------- ליווי: תאריכים, מסמכים ותמונות ---------- */
+.photo-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.photo-strip-item { width: 64px; height: 64px; padding: 0; border: 1px solid var(--line, #ddd); border-radius: 8px; overflow: hidden; background: #f4f4f4; cursor: pointer; display: grid; place-items: center; font-size: 24px; }
+.photo-strip-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.escort-dates, .answer-list { list-style: none; margin: 8px 0; padding: 0; }
+.escort-dates > li, .answer-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line, #eee); }
+.ed-date { min-width: 88px; flex-shrink: 0; }
+.ed-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.ed-event { font-weight: 500; }
+.escort-mentioned { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line, #ddd); }
+
+/* ---------- בירור פרטים ---------- */
+.ask-box { display: flex; gap: 8px; align-items: center; }
+.ask-box input { flex: 1; font-size: 1.05rem; padding: 10px 12px; }
+.quick-qs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.quick-qs select { max-width: 220px; }
+.answer h2 { margin-top: 0; }
+.answer-main { font-size: 1.08rem; background: var(--soft, #eef6ff); padding: 10px 12px; border-radius: 8px; }
+.answer-block { margin-top: 14px; }
+.answer-block h3 { margin: 6px 0; }
+@media (max-width: 600px) { .ask-box { flex-direction: column; align-items: stretch; } .ed-date { min-width: 74px; } }

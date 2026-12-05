@@ -1,6 +1,9 @@
 import { html, useState, useStore, store, sb, fmtDate, toast, errText } from '../lib.js';
 import { ROLES, label } from '../schema.js';
 import { PageHead, Empty, openModal, closeModal, confirmDialog, Field } from '../components.js';
+import { escortStats, canonName, EscortPerson } from '../escorts.js';
+
+const showEscort = p => openModal(`🤝 ${p.name} ליווה את אבא – ${p.dates.length} ${p.dates.length === 1 ? 'פעם' : 'פעמים'}`, html`<${EscortPerson} person=${p} />`, { wide: true });
 
 function UserForm({ user }) {
   const [v, setV] = useState(user ? { ...user } : { email: '', display_name: '', role: 'member', active: true });
@@ -37,32 +40,12 @@ function inviteText(u) {
     <div class="form-actions"><button class="btn primary" onClick=${() => navigator.clipboard.writeText(text).then(() => toast('ההודעה הועתקה'))}>📋 העתקה</button><button class="btn" onClick=${closeModal}>סגירה</button></div>`);
 }
 
-// ספירת ליווי לפי שדה "מלווים" באירועים: כל יום נספר פעם אחת לכל מלווה.
-// לא נספרים: שיחות טלפוניות, ותיאורים כלליים ("הבן", "בן משפחה") שאי אפשר לשייך לאדם מסוים.
-const GENERIC = /^(הבן|הבנים|בן משפחה|בני משפחה|נכד|נכדה|הבת)$/;
-const ALIASES = { 'אהרון': 'אהרלה', 'דודי': 'דוד' };
-function escortStats(events) {
-  const map = new Map();
-  for (const e of events) {
-    if (!e.escorts || /טלפוני/.test(e.escorts) || !e.event_date) continue;
-    for (let part of e.escorts.split(/[+,;/]| ו(?=[א-ת])/)) {
-      let name = part.replace(/\(.*?\)/g, '').trim();
-      name = ALIASES[name] || name;
-      if (!name || GENERIC.test(name) || name.length > 20) continue;
-      if (!map.has(name)) map.set(name, new Set());
-      map.get(name).add(e.event_date);
-    }
-  }
-  return [...map.entries()].map(([name, d]) => ({ name, dates: [...d].sort() }))
-    .sort((a, b) => b.dates.length - a.dates.length);
-}
-
 export function Family() {
   const s = useStore();
   const admin = s.can('admin');
   const tasksOf = e => s.rows('tasks').filter(t => ['pending', 'scheduled', 'postponed'].includes(t.status) && t.responsible === e).length;
   const stats = escortStats(s.rows('events'));
-  const escorts = u => { const n = (u.display_name || '').trim(); const r = stats.find(x => x.name === (ALIASES[n] || n)); return r ? r.dates.length : 0; };
+  const escortOf = u => stats.find(x => x.name === canonName((u.display_name || '').trim()));
   async function toggle(u) {
     const ok = await confirmDialog(u.active ? 'ביטול גישה' : 'החזרת גישה', u.active ? `לבטל את הגישה של ${u.display_name || u.email}? הגישה תיחסם מיד, וכל המידע שהוסיף יישמר.` : `להחזיר את הגישה ל־${u.display_name || u.email}?`, u.active ? 'ביטול גישה' : 'החזרה', u.active);
     if (!ok) return;
@@ -80,7 +63,7 @@ export function Family() {
       <span class=${'badge r-' + u.role}>${label(ROLES, u.role).split(' –')[0]}</span></div>
     <p dir="ltr" class="muted ltr">${u.email}</p>
     <small class="muted">${u.active ? 'גישה פעילה' : '⛔ הגישה בוטלה'} · נוסף ${fmtDate(u.created_at)}${u.added_by ? ' ע״י ' + store.userName(u.added_by) : ''}</small>
-    <small>משימות פתוחות באחריותו: ${tasksOf(u.email)} · ליווה את אבא: ${escorts(u)} פעמים</small>
+    <small>משימות פתוחות באחריותו: ${tasksOf(u.email)} · ליווה את אבא: ${escortOf(u) ? html`<button type="button" class="link" onClick=${() => showEscort(escortOf(u))}>${escortOf(u).dates.length} פעמים – מתי?</button>` : '0 פעמים'}</small>
     ${admin && html`<div class="form-actions"><button class="btn small" onClick=${() => openModal('עריכת הרשאה', html`<${UserForm} user=${u} />`)}>✎ עריכה</button>
       <button class="btn small" onClick=${() => toggle(u)}>${u.active ? '⛔ ביטול גישה' : '↩ החזרת גישה'}</button>
       <button class="btn small" onClick=${() => inviteText(u)}>✉ הודעת הזמנה</button></div>`}
@@ -88,8 +71,8 @@ export function Family() {
   ${!s.users.length && html`<${Empty}>אין משתמשים</${Empty}>`}
   <section class="card"><h2>מי ליווה את אבא</h2>
     <p class="muted small">לפי שדה "מלווים" באירועים בציר הזמן. כל יום נספר פעם אחת, גם אם היו בו כמה אירועים. שיחות טלפון ותיאורים כלליים כמו "הבן" או "בן משפחה" לא נספרים.</p>
-    ${stats.length ? html`<ul class="escort-stats">${stats.map(x => html`<li><details><summary><b>${x.name}</b> – ${x.dates.length} ${x.dates.length === 1 ? 'פעם' : 'פעמים'}</summary>
-      <small class="muted">${x.dates.map(d => fmtDate(d)).join(' · ')}</small></details></li>`)}</ul>`
+    ${stats.length ? html`<ul class="escort-stats">${stats.map(x => html`<li><details><summary><b>${x.name}</b> – ${x.dates.length} ${x.dates.length === 1 ? 'פעם' : 'פעמים'} <small class="muted">(לחצו לפירוט: תאריכים, מסמכים ותמונות)</small></summary>
+      <${EscortPerson} person=${x} /></details></li>`)}</ul>`
       : html`<p class="muted">עדיין לא נרשמו מלווים באירועים.</p>`}
   </section>
   <section class="card"><h2>מה כל הרשאה מאפשרת</h2><ul>${ROLES.map(([k, l]) => html`<li><b>${l.split(' –')[0]}</b> – ${l.split('– ')[1]}</li>`)}</ul>

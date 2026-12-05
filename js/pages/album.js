@@ -255,6 +255,18 @@ function WritingView({ m }) {
   </article>`;
 }
 
+// ---------- פס תמונות קטנות (משמש גם במסכים אחרים: בני משפחה, בירור פרטים) ----------
+const isHeic = m => /heic|heif/i.test(m.mime_type || m.file_name || '');
+export function PhotoStrip({ items }) {
+  const photos = items.filter(m => m.kind === 'photo');
+  const ids = photos.map(m => m.id);
+  const url = useUrls(photos.map(m => m.thumb_path || m.storage_path));
+  if (!photos.length) return null;
+  return html`<div class="photo-strip">${photos.map((m, i) => html`<button type="button" class="photo-strip-item" title=${[fmtDate(m.item_date), m.caption].filter(Boolean).join(' · ')}
+      onClick=${e => { e.stopPropagation(); openModal(m.caption ? m.caption.slice(0, 60) : 'תמונה', html`<${PhotoViewer} list=${ids} start=${i} />`, { wide: true }); }}>
+      ${url(m.thumb_path || m.storage_path) && !isHeic(m) ? html`<img src=${url(m.thumb_path || m.storage_path)} alt=${m.caption || ''} loading="lazy" />` : html`<span>🖼️</span>`}</button>`)}</div>`;
+}
+
 // ---------- המסך ----------
 export function Album() {
   const s = useStore();
