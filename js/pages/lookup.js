@@ -128,7 +128,7 @@ function freeSearch(q) {
   store.rows('medications').filter(hit).forEach(m => out.push({ date: m.start_date, kind: 'תרופה', node: html`<a href="#/medications">${m.name}</a>`, docs: [] }));
   store.rows('side_effects').filter(hit).forEach(x => out.push({ date: x.report_date, kind: 'תופעת לוואי', node: html`<a href="#/medications">${x.description.slice(0, 80)}</a>`, docs: [] }));
   store.rows('daily_logs').filter(hit).forEach(x => out.push({ date: x.log_date, kind: 'יומן מצב', node: html`<a href="#/dailylog">${[x.feeling, x.symptoms].filter(Boolean).join(' · ')}</a>`, docs: [] }));
-  store.rows('memories').filter(hit).forEach(m => out.push({ date: m.item_date, kind: m.kind === 'photo' ? 'תמונה' : 'כתבה', node: m.kind === 'photo' ? html`<${PhotoStrip} items=${[m]} /> <small>${m.caption || ''}</small>` : html`<a href="#/album">${m.title || 'כתבה'}</a>`, docs: [] }));
+  store.rows('memories').filter(hit).forEach(m => out.push({ date: m.item_date, kind: m.kind === 'photo' ? 'תמונה' : m.kind === 'video' ? 'סרטון' : 'כתבה', node: m.kind !== 'writing' ? html`<${PhotoStrip} items=${[m]} /> <small>${m.caption || ''}</small>` : html`<a href="#/album">${m.title || 'כתבה'}</a>`, docs: [] }));
   return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 const STOP = new Set(['מתי', 'כמה', 'מה', 'מי', 'היה', 'היתה', 'הייתה', 'פעם', 'אחרונה', 'האחרונה', 'האחרון', 'אחרון', 'של', 'את', 'עם', 'על', 'אבא', 'סבא', 'קיבל', 'עשה', 'לאבא', 'בפעם', 'סהכ', 'ס"ה', 'סך', 'הכול', 'הכל', 'היו', 'ליווה', 'לווה', 'את', 'ב']);

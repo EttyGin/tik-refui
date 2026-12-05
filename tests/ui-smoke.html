@@ -65,6 +65,8 @@ put('daily_logs', { log_date: d(-3), feeling: 'טוב', energy: 4, appetite: 'ט
 put('memories', { kind: 'photo', item_date: d(-60), caption: 'תמונה לדוגמה – כיתוב קצר מתחת לתמונה', author: 'אח', storage_path: 'test/p1.jpg', mime_type: 'image/jpeg', size_bytes: 300000 });
 put('memories', { kind: 'photo', item_date: d(-58), caption: '', author: 'בודק', storage_path: 'test/p2.jpg', mime_type: 'image/jpeg', size_bytes: 250000 });
 put('memories', { kind: 'writing', item_date: d(-30), title: 'טור לדוגמה', author: 'אח', body: 'פסקה ראשונה של טור לדוגמה.\nפסקה שנייה, קצת יותר ארוכה, כדי לראות איך נחתך הקטע בתצוגה המקדימה של הכרטיס באלבום.' });
+put('memories', { kind: 'video', item_date: d(-20), caption: 'סרטון לדוגמה – אח עם אבא בים', author: 'אח', storage_path: 'test/v1.mp4', mime_type: 'video/mp4', size_bytes: 12000000, duration_sec: 42 });
+put('memories', { kind: 'video', item_date: d(-10), caption: 'סרטון ארוך בקישור', video_url: 'https://drive.google.com/file/d/example' });
 put('memories', { kind: 'photo', caption: 'תמונה בלי תאריך', storage_path: 'test/p3.jpg', mime_type: 'image/jpeg' });
 store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
 

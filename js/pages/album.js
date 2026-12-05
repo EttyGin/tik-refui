@@ -156,6 +156,96 @@ function PhotoUploader() {
   </div>`;
 }
 
+// ---------- סרטונים ----------
+export const MAX_VIDEO = 50 * 1024 * 1024; // מגבלת השרת לקובץ אחד
+const fmtDur = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
+// תמונה מוקטנת + אורך הסרטון, מתוך הסרטון עצמו (במכשיר)
+function videoInfo(file) {
+  return new Promise(resolve => {
+    const v = document.createElement('video'); const src = URL.createObjectURL(file);
+    let done = false; const finish = r => { if (done) return; done = true; URL.revokeObjectURL(src); resolve(r); };
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src;
+    v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+    v.onseeked = () => {
+      try {
+        const scale = Math.min(1, 520 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(b => finish({ thumb: b, duration: Math.round(v.duration) || null }), 'image/jpeg', 0.8);
+      } catch { finish({ thumb: null, duration: Math.round(v.duration) || null }); }
+    };
+    v.onerror = () => finish({ thumb: null, duration: null });
+    setTimeout(() => finish({ thumb: null, duration: null }), 15000);
+  });
+}
+const TOO_BIG = html`<div class="note warn small"><b>הסרטון גדול מדי להעלאה (יותר מ־50MB).</b> אפשר:
+  <ul><li>לשלוח את הסרטון לעצמכם בוואטסאפ, לשמור את הגרסה שוואטסאפ שלח (היא קטנה בהרבה), ולהעלות אותה.</li>
+  <li>לקצר את הסרטון בטלפון (בגלריה: עריכה ← חיתוך).</li>
+  <li>להעלות את הסרטון ל־Google Drive ולהדביק כאן למטה את הקישור אליו.</li></ul></div>`;
+
+function VideoForm() {
+  const [file, setFile] = useState(null);
+  const [v, setV] = useState({ item_date: todayISO(), caption: '', author: myName(), video_url: '' });
+  const [busy, setBusy] = useState(false);
+  const [dup, setDup] = useState(null);
+  const set = (k, x) => setV(o => ({ ...o, [k]: x }));
+  const big = file && file.size > MAX_VIDEO;
+  async function pick(f) {
+    setFile(f || null); setDup(null);
+    if (!f) return;
+    if (!f.type.startsWith('video/')) { toast(`"${f.name}" אינו קובץ וידאו`, 'warn'); setFile(null); return; }
+    const d = await guessPhotoDate(f); if (d) set('item_date', d);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    const link = v.video_url.trim();
+    if (!file && !link) { toast('צריך לבחור סרטון או להדביק קישור', 'err'); return; }
+    if (file && big) { toast('הסרטון גדול מדי. אפשר להדביק קישור במקום', 'err'); return; }
+    if (link && !/^https:\/\//i.test(link)) { toast('הקישור צריך להתחיל ב־https://', 'err'); return; }
+    if (!navigator.onLine) { toast('העלאת סרטון דורשת חיבור לאינטרנט', 'err'); return; }
+    setBusy(true);
+    try {
+      const id = crypto.randomUUID(); const folder = (v.item_date || todayISO()).slice(0, 7);
+      const vals = { id, kind: 'video', item_date: v.item_date || null, caption: v.caption.trim() || null, author: v.author.trim() || null, video_url: link || null };
+      if (file) {
+        const hash = await sha256(file);
+        const same = store.rows('memories', { deleted: true }).find(m => m.sha256 === hash);
+        if (same && dup !== hash) { setDup(hash); setBusy(false); toast('הסרטון הזה כבר נמצא באלבום. לחיצה נוספת תעלה אותו שוב', 'warn'); return; }
+        const info = await videoInfo(file);
+        const ext = (file.name.match(/\.([a-z0-9]{1,5})$/i) || [, 'mp4'])[1].toLowerCase();
+        const path = `videos/${folder}/${id}.${ext}`;
+        const { error } = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || 'video/mp4' });
+        if (error) throw error;
+        let thumbPath = null;
+        if (info.thumb) { thumbPath = `thumbs/${folder}/${id}.jpg`; const { error: e2 } = await sb.storage.from(BUCKET).upload(thumbPath, info.thumb, { contentType: 'image/jpeg' }); if (e2) thumbPath = null; }
+        Object.assign(vals, { storage_path: path, thumb_path: thumbPath, file_name: file.name, mime_type: file.type || null, size_bytes: file.size, sha256: hash, duration_sec: info.duration });
+      }
+      await store.save('memories', vals);
+      toast('הסרטון נוסף לאלבום'); closeModal();
+    } catch (err) { toast('ההעלאה נכשלה: ' + errText(err), 'err'); }
+    setBusy(false);
+  }
+  return html`<form class="record-form" onSubmit=${submit}>
+    <div class="form-grid">
+      <label class="field span2"><span>קובץ הסרטון (עד 50MB – בערך חצי דקה עד דקה מצילום בטלפון)</span>
+        <input type="file" accept="video/*" onChange=${e => pick(e.target.files[0])} /></label>
+      ${file && html`<p class="small span2">${file.name} · ${fmtSize(file.size)} ${big ? '' : '✓'}</p>`}
+      ${big && html`<div class="span2">${TOO_BIG}</div>`}
+      <label class="field span2"><span>או: קישור לסרטון ארוך (Google Drive, יוטיוב)</span>
+        <input type="url" dir="ltr" placeholder="https://drive.google.com/…" value=${v.video_url} onInput=${e => set('video_url', e.target.value)} /></label>
+      <label class="field span2"><span>כיתוב (מי בסרטון, מה קרה…)</span><textarea rows="2" value=${v.caption} onInput=${e => set('caption', e.target.value)}></textarea></label>
+      <label class="field"><span>תאריך</span><input type="date" value=${v.item_date || ''} onInput=${e => set('item_date', e.target.value || null)} /></label>
+      <label class="field"><span>צולם / הועלה ע״י</span><input value=${v.author} onInput=${e => set('author', e.target.value)} /></label>
+    </div>
+    ${busy && file && html`<p class="note info small">⏳ מעלה את הסרטון… זה יכול לקחת כמה דקות. לא לסגור את החלון.</p>`}
+    <div class="form-actions sticky"><button class="btn primary" disabled=${busy || big && !v.video_url}>${busy ? 'מעלה…' : 'הוספת הסרטון'}</button><button type="button" class="btn" onClick=${closeModal}>ביטול</button></div>
+  </form>`;
+}
+function uploadVideo() {
+  if (!store.can('write')) { toast('אין לך הרשאה להוסיף', 'warn'); return; }
+  openModal('הוספת סרטון לאלבום', html`<${VideoForm} />`, { wide: true, sticky: true });
+}
+
 // ---------- כתבה / טור ----------
 function WritingForm({ row }) {
   const [v, setV] = useState(row ? { ...row } : { title: '', item_date: todayISO(), author: myName(), body: '' });
@@ -214,7 +304,7 @@ async function openFile(m, download = false) {
 const byLine = m => [fmtDate(m.item_date), m.author].filter(Boolean).join(' · ');
 const editMemory = m => m.kind === 'writing'
   ? openModal('עריכת כתבה', html`<${WritingForm} row=${m} />`, { wide: true, sticky: true })
-  : editRecord('memories', m, { hide: ['kind', 'body', 'title'] });
+  : editRecord('memories', m, { hide: ['kind', 'body', 'title', ...(m.kind === 'video' && !m.storage_path ? [] : ['video_url'])] });
 
 // ---------- צפייה בתמונה בגודל מלא, עם מעבר לתמונה הבאה ----------
 function PhotoViewer({ list, start }) {
@@ -227,10 +317,14 @@ function PhotoViewer({ list, start }) {
   }, []);
   const src = url(m.storage_path) || url(m.thumb_path);
   const isImg = !/heic|heif/i.test(m.mime_type || m.file_name || '');
+  const media = m.kind === 'video'
+    ? (m.storage_path ? (url(m.storage_path) ? html`<video key=${m.id} src=${url(m.storage_path)} poster=${url(m.thumb_path) || undefined} controls playsinline preload="metadata"></video>` : html`<div class="muted">טוען…</div>`)
+      : html`<div class="note info">הסרטון שמור מחוץ לתיק.<br /><a class="btn primary" href=${m.video_url} target="_blank" rel="noopener">▶ פתיחת הסרטון</a></div>`)
+    : isImg ? (src ? html`<img src=${src} alt=${m.caption || ''} />` : html`<div class="muted">טוען…</div>`)
+    : html`<div class="note info">את הקובץ הזה (HEIC) הדפדפן לא יודע להציג. אפשר להוריד אותו ולפתוח בטלפון.</div>`;
   return html`<div class="viewer">
     <div class="viewer-img">
-      ${isImg ? (src ? html`<img src=${src} alt=${m.caption || ''} />` : html`<div class="muted">טוען…</div>`)
-        : html`<div class="note info">את הקובץ הזה (HEIC) הדפדפן לא יודע להציג. אפשר להוריד אותו ולפתוח בטלפון.</div>`}
+      ${media}
       ${i < list.length - 1 && html`<button class="viewer-nav next" aria-label="התמונה הבאה" onClick=${() => setI(i + 1)}>‹</button>`}
       ${i > 0 && html`<button class="viewer-nav prev" aria-label="התמונה הקודמת" onClick=${() => setI(i - 1)}>›</button>`}
     </div>
@@ -238,8 +332,8 @@ function PhotoViewer({ list, start }) {
     <p class="muted small">${byLine(m)}${m.event_id ? html` · 🔗 <a href=${'#/timeline/' + m.event_id} onClick=${closeModal}>${refLabel('events', m.event_id)}</a>` : ''} · ${i + 1} מתוך ${list.length}</p>
     <div class="form-actions">
       ${store.can('write') && html`<button class="btn small" onClick=${() => editMemory(m)}>✎ עריכת כיתוב ותאריך</button>`}
-      <button class="btn small" onClick=${() => openFile(m, true)}>⬇ הורדה</button>
-      ${store.can('write') && html`<button class="btn small" onClick=${() => deleteRecord('memories', m, m.caption || 'התמונה')}>🗑 העברה לסל</button>`}
+      ${m.storage_path && html`<button class="btn small" onClick=${() => openFile(m, true)}>⬇ הורדה</button>`}
+      ${store.can('write') && html`<button class="btn small" onClick=${() => deleteRecord('memories', m, m.caption || (m.kind === 'video' ? 'הסרטון' : 'התמונה'))}>🗑 העברה לסל</button>`}
     </div>
   </div>`;
 }
@@ -255,16 +349,23 @@ function WritingView({ m }) {
   </article>`;
 }
 
-// ---------- פס תמונות קטנות (משמש גם במסכים אחרים: בני משפחה, בירור פרטים) ----------
 const isHeic = m => /heic|heif/i.test(m.mime_type || m.file_name || '');
+const isMedia = m => m.kind === 'photo' || m.kind === 'video';
+const mediaTitle = m => m.caption ? m.caption.slice(0, 60) : m.kind === 'video' ? 'סרטון' : 'תמונה';
+const Thumb = ({ m, url }) => html`${url(m.thumb_path || (m.kind === 'photo' ? m.storage_path : null)) && !isHeic(m)
+    ? html`<img src=${url(m.thumb_path || m.storage_path)} alt=${m.caption || ''} loading="lazy" />` : html`<span>${m.kind === 'video' ? '🎬' : '🖼️'}</span>`}
+  ${m.kind === 'video' && html`<span class="play-badge">▶${m.duration_sec ? ' ' + fmtDur(m.duration_sec) : m.video_url && !m.storage_path ? ' קישור' : ''}</span>`}`;
+const thumbPaths = list => list.filter(isMedia).map(m => m.thumb_path || (m.kind === 'photo' ? m.storage_path : null)).filter(Boolean);
+
+// ---------- פס תמונות קטנות (משמש גם במסכים אחרים: בני משפחה, בירור פרטים) ----------
 export function PhotoStrip({ items }) {
-  const photos = items.filter(m => m.kind === 'photo');
+  const photos = items.filter(isMedia);
   const ids = photos.map(m => m.id);
-  const url = useUrls(photos.map(m => m.thumb_path || m.storage_path));
+  const url = useUrls(thumbPaths(photos));
   if (!photos.length) return null;
-  return html`<div class="photo-strip">${photos.map((m, i) => html`<button type="button" class="photo-strip-item" title=${[fmtDate(m.item_date), m.caption].filter(Boolean).join(' · ')}
-      onClick=${e => { e.stopPropagation(); openModal(m.caption ? m.caption.slice(0, 60) : 'תמונה', html`<${PhotoViewer} list=${ids} start=${i} />`, { wide: true }); }}>
-      ${url(m.thumb_path || m.storage_path) && !isHeic(m) ? html`<img src=${url(m.thumb_path || m.storage_path)} alt=${m.caption || ''} loading="lazy" />` : html`<span>🖼️</span>`}</button>`)}</div>`;
+  return html`<div class="photo-strip">${photos.map((m, i) => html`<button type="button" class="photo-strip-item" title=${[m.kind === 'video' ? 'סרטון' : '', fmtDate(m.item_date), m.caption].filter(Boolean).join(' · ')}
+      onClick=${e => { e.stopPropagation(); openModal(mediaTitle(m), html`<${PhotoViewer} list=${ids} start=${i} />`, { wide: true }); }}>
+      <${Thumb} m=${m} url=${url} /></button>`)}</div>`;
 }
 
 // ---------- המסך ----------
@@ -280,20 +381,21 @@ export function Album() {
       const c = (a.item_date || '').localeCompare(b.item_date || '') || a.created_at.localeCompare(b.created_at);
       return newestFirst ? -c : c;
     });
-  const url = useUrls(rows.filter(m => m.kind === 'photo').map(m => m.thumb_path || m.storage_path));
-  const photoIds = rows.filter(m => m.kind === 'photo').map(m => m.id);
+  const url = useUrls(thumbPaths(rows));
+  const photoIds = rows.filter(isMedia).map(m => m.id);
   const groups = [];
   rows.forEach(m => {
     const k = m.item_date ? `${HEB_MONTHS[+m.item_date.slice(5, 7) - 1]} ${m.item_date.slice(0, 4)}` : 'ללא תאריך';
     const g = groups[groups.length - 1];
     if (g && g.k === k) g.items.push(m); else groups.push({ k, items: [m] });
   });
-  const nPhotos = all.filter(m => m.kind === 'photo').length, nWritings = all.length - nPhotos;
+  const nPhotos = all.filter(m => m.kind === 'photo').length, nVideos = all.filter(m => m.kind === 'video').length, nWritings = all.length - nPhotos - nVideos;
   const used = all.reduce((n, m) => n + (m.size_bytes || 0), 0);
 
   return html`
-  <${PageHead} title="אלבום וכתבים מהתקופה" sub=${`${nPhotos} תמונות · ${nWritings} כתבות וטורים${used ? ' · ' + fmtSize(used) : ''}`}>
+  <${PageHead} title="אלבום וכתבים מהתקופה" sub=${`${nPhotos} תמונות · ${nVideos} סרטונים · ${nWritings} כתבות וטורים${used ? ` · האלבום תופס ${fmtSize(used)} (מתוך כ־1GB לכל התיק)` : ''}`}>
     ${s.can('write') && html`<button class="btn primary" onClick=${uploadPhotos}>🖼️ הוספת תמונות</button>
+      <button class="btn" onClick=${uploadVideo}>🎬 הוספת סרטון</button>
       <button class="btn" onClick=${newWriting}>✍ כתבה / טור חדש</button>`}
   </${PageHead}>
   <div class="filters">
@@ -301,14 +403,15 @@ export function Album() {
     <div class="seg">
       <button class=${!kind ? 'on' : ''} onClick=${() => setKind('')}>הכל</button>
       <button class=${kind === 'photo' ? 'on' : ''} onClick=${() => setKind('photo')}>🖼️ תמונות</button>
+      <button class=${kind === 'video' ? 'on' : ''} onClick=${() => setKind('video')}>🎬 סרטונים</button>
       <button class=${kind === 'writing' ? 'on' : ''} onClick=${() => setKind('writing')}>✍ כתבות וטורים</button>
     </div>
     <button class="btn small" onClick=${() => setNewestFirst(!newestFirst)}>${newestFirst ? '⬇ מהחדש לישן' : '⬆ מהישן לחדש'}</button>
   </div>
   ${rows.length ? groups.map(g => html`<section class="album-group"><h2 class="sub">${g.k} <small class="muted">(${g.items.length})</small></h2>
-    <div class="album-grid">${g.items.map(m => m.kind === 'photo'
-      ? html`<figure class="album-photo" onClick=${() => openModal(m.caption ? m.caption.slice(0, 60) : 'תמונה', html`<${PhotoViewer} list=${photoIds} start=${photoIds.indexOf(m.id)} />`, { wide: true })}>
-          <div class="album-thumb">${url(m.thumb_path || m.storage_path) && !/heic|heif/i.test(m.mime_type || m.file_name || '') ? html`<img src=${url(m.thumb_path || m.storage_path)} alt=${m.caption || ''} loading="lazy" />` : html`<span>🖼️</span>`}</div>
+    <div class="album-grid">${g.items.map(m => isMedia(m)
+      ? html`<figure class="album-photo" onClick=${() => openModal(mediaTitle(m), html`<${PhotoViewer} list=${photoIds} start=${photoIds.indexOf(m.id)} />`, { wide: true })}>
+          <div class="album-thumb"><${Thumb} m=${m} url=${url} /></div>
           <figcaption>${m.caption ? html`<span class="cap">${m.caption}</span>` : html`<span class="muted small">אין כיתוב</span>`}<small class="muted">${byLine(m)}</small></figcaption>
         </figure>`
       : html`<article class="album-writing" onClick=${() => openModal(m.title || 'כתבה', html`<${WritingView} m=${m} />`, { wide: true })}>

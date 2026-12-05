@@ -33,11 +33,11 @@ export function docsForEvent(e) {
   return linked.length ? linked : docs.filter(d => d.doc_date && d.doc_date === e.event_date);
 }
 // תמונות מתאריך מסוים
-export const photosOn = date => store.rows('memories').filter(m => m.kind === 'photo' && m.item_date === date);
+export const photosOn = date => store.rows('memories').filter(m => (m.kind === 'photo' || m.kind === 'video') && m.item_date === date);
 // תמונות שבכיתוב שלהן מוזכר השם (כולל כינויים)
 export function photosMentioning(name) {
   const names = [name, ...Object.keys(ALIASES).filter(k => ALIASES[k] === name)].map(norm);
-  return store.rows('memories').filter(m => m.kind === 'photo' && names.some(n => norm(m.caption).includes(n)))
+  return store.rows('memories').filter(m => (m.kind === 'photo' || m.kind === 'video') && names.some(n => norm(m.caption).includes(n)))
     .sort((a, b) => (a.item_date || '').localeCompare(b.item_date || ''));
 }
 
@@ -57,6 +57,6 @@ export function EscortPerson({ person, newestFirst = true }) {
           ${photos.length > 0 && html`<${PhotoStrip} items=${photos} />`}
         </div></li>`;
     })}</ol>
-    ${mentioned.length > 0 && html`<div class="escort-mentioned"><b class="small">🖼️ תמונות נוספות שבהן מוזכר ${person.name}:</b><${PhotoStrip} items=${mentioned} /></div>`}
+    ${mentioned.length > 0 && html`<div class="escort-mentioned"><b class="small">🖼️ תמונות וסרטונים נוספים שבהם מוזכר ${person.name}:</b><${PhotoStrip} items=${mentioned} /></div>`}
   </div>`;
 }

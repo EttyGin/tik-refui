@@ -388,3 +388,9 @@ create index tasks_source_doc_idx on public.tasks (source_document_id);
 
 -- ---------- 7. tasks_doctor_request: מה בדיוק הרופא ביקש ----------
 alter table public.tasks add column doctor_request text;
+
+-- ---------- 8. memories_video: סרטונים באלבום (קובץ עד 50MB, או קישור חיצוני לסרטון ארוך) ----------
+alter table public.memories drop constraint memories_kind_check;
+alter table public.memories add constraint memories_kind_check check (kind in ('photo','writing','video'));
+alter table public.memories add column if not exists video_url text check (video_url is null or video_url ~* '^https://');
+alter table public.memories add column if not exists duration_sec int;

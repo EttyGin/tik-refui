@@ -274,11 +274,12 @@ export const TABLES = {
   },
   memories: {
     label: 'פריט באלבום', fields: [
-      { k: 'kind', label: 'סוג', type: 'select', options: [['photo', 'תמונה'], ['writing', 'כתבה / טור']], def: 'photo' },
+      { k: 'kind', label: 'סוג', type: 'select', options: [['photo', 'תמונה'], ['video', 'סרטון'], ['writing', 'כתבה / טור']], def: 'photo' },
       { k: 'item_date', label: 'תאריך', type: 'date' },
       { k: 'title', label: 'כותרת', type: 'text' },
       { k: 'caption', label: 'כיתוב מתחת לתמונה', type: 'textarea' },
       { k: 'author', label: 'מי כתב / צילם', type: 'text' },
+      { k: 'video_url', label: 'קישור לסרטון (Google Drive / יוטיוב)', type: 'url' },
       { k: 'body', label: 'הטקסט המלא', type: 'textarea' },
       { k: 'event_id', label: 'קשור לאירוע בציר הזמן', type: 'ref', ref: 'events' },
       { k: 'notes', label: 'הערות', type: 'textarea' },
