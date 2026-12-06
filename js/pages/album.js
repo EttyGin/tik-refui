@@ -1,5 +1,6 @@
 import { html, useState, useEffect, useRef, useStore, store, sb, fmtDate, fmtSize, matches, toast, errText, todayISO, HEB_MONTHS } from '../lib.js';
 import { PageHead, editRecord, deleteRecord, Empty, Search, openModal, closeModal, refLabel } from '../components.js';
+import { offerEscorts } from '../escorts.js';
 
 const BUCKET = 'memories';
 
@@ -84,7 +85,7 @@ function PhotoUploader() {
 
   async function uploadAll() {
     if (!navigator.onLine) { toast('העלאת תמונות דורשת חיבור לאינטרנט', 'err'); return; }
-    setBusy(true); let ok = 0, fail = 0;
+    setBusy(true); let ok = 0, fail = 0; const saved = [];
     for (const it of items) {
       if (it.skip || it.status === 'done') continue;
       upd(it.key, { status: 'uploading' });
@@ -109,11 +110,11 @@ function PhotoUploader() {
           const { error: e2 } = await sb.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: 'image/jpeg' });
           if (e2) thumbPath = null;
         }
-        await store.save('memories', {
+        saved.push(await store.save('memories', {
           id, kind: 'photo', item_date: it.item_date || null, caption: it.caption.trim() || null, author: it.author.trim() || null,
           storage_path: path, thumb_path: thumbPath, file_name: it.file.name, mime_type: main.type || null, size_bytes: main.size,
           sha256: it.hash, notes: main !== it.file ? `כווץ לשמירת מקום (המקור ${fmtSize(it.file.size)})` : null,
-        });
+        }));
         upd(it.key, { status: 'done' }); ok++;
       } catch (e) { upd(it.key, { status: 'error', err: errText(e) }); fail++; }
     }
@@ -121,6 +122,7 @@ function PhotoUploader() {
     if (ok) toast(`${ok} תמונות נוספו לאלבום`);
     if (fail) toast(`${fail} תמונות נכשלו — אפשר לנסות שוב`, 'err');
     if (!fail) closeModal();
+    offerEscorts(saved);
   }
 
   const todo = items.filter(i => !i.skip && i.status !== 'done').length;
@@ -220,8 +222,8 @@ function VideoForm() {
         if (info.thumb) { thumbPath = `thumbs/${folder}/${id}.jpg`; const { error: e2 } = await sb.storage.from(BUCKET).upload(thumbPath, info.thumb, { contentType: 'image/jpeg' }); if (e2) thumbPath = null; }
         Object.assign(vals, { storage_path: path, thumb_path: thumbPath, file_name: file.name, mime_type: file.type || null, size_bytes: file.size, sha256: hash, duration_sec: info.duration });
       }
-      await store.save('memories', vals);
-      toast('הסרטון נוסף לאלבום'); closeModal();
+      const row = await store.save('memories', vals);
+      toast('הסרטון נוסף לאלבום'); closeModal(); offerEscorts([row || vals]);
     } catch (err) { toast('ההעלאה נכשלה: ' + errText(err), 'err'); }
     setBusy(false);
   }
@@ -304,7 +306,7 @@ async function openFile(m, download = false) {
 const byLine = m => [fmtDate(m.item_date), m.author].filter(Boolean).join(' · ');
 const editMemory = m => m.kind === 'writing'
   ? openModal('עריכת כתבה', html`<${WritingForm} row=${m} />`, { wide: true, sticky: true })
-  : editRecord('memories', m, { hide: ['kind', 'body', 'title', ...(m.kind === 'video' && !m.storage_path ? [] : ['video_url'])] });
+  : editRecord('memories', m, { hide: ['kind', 'body', 'title', ...(m.kind === 'video' && !m.storage_path ? [] : ['video_url'])], onSaved: r => offerEscorts([r || m]) });
 
 // ---------- צפייה בתמונה בגודל מלא, עם מעבר לתמונה הבאה ----------
 function PhotoViewer({ list, start }) {
