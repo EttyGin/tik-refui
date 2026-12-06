@@ -394,3 +394,26 @@ alter table public.memories drop constraint memories_kind_check;
 alter table public.memories add constraint memories_kind_check check (kind in ('photo','writing','video'));
 alter table public.memories add column if not exists video_url text check (video_url is null or video_url ~* '^https://');
 alter table public.memories add column if not exists duration_sec int;
+
+-- ---------- 9. login_log_owner_only: יומן כניסות. רק יחזקאל (y9744605@gmail.com) יכול לקרוא ----------
+create or replace function public.is_owner() returns boolean
+language sql stable set search_path = public as $$
+  select public.my_email() = 'y9744605@gmail.com'
+$$;
+create table public.login_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  email text not null default public.my_email(),
+  device text
+);
+create index login_log_email_at_idx on public.login_log (email, at desc);
+alter table public.login_log enable row level security;
+create policy login_insert on public.login_log for insert to authenticated
+  with check (email = public.my_email() and public.my_role() is not null);
+create policy login_select on public.login_log for select to authenticated using (public.is_owner());
+create or replace function public.owner_sign_ins() returns table(email text, first_sign_in timestamptz, last_sign_in timestamptz)
+language sql stable security definer set search_path = public, auth as $$
+  select lower(u.email), u.created_at, u.last_sign_in_at from auth.users u where public.is_owner()
+$$;
+revoke execute on function public.owner_sign_ins() from public, anon;
+grant execute on function public.owner_sign_ins() to authenticated;

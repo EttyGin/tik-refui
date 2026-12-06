@@ -1,6 +1,6 @@
 import { html, render, useState, useEffect, sb, store, useStore, useRoute, Toasts, toast, errText, fmtDateTime } from './lib.js';
 import { ModalHost, showConflict } from './components.js';
-import { PATIENT_LABEL, APP_VERSION } from './config.js';
+import { PATIENT_LABEL, APP_VERSION, OWNER_EMAIL } from './config.js';
 import { Dashboard } from './pages/dashboard.js';
 import { Status } from './pages/status.js';
 import { Timeline } from './pages/timeline.js';
@@ -17,6 +17,8 @@ import { Settings } from './pages/settings.js';
 import { About } from './pages/about.js';
 import { Lookup } from './pages/lookup.js';
 import { startReminders } from './reminders.js';
+import { startVisitLog } from './visits.js';
+import { Activity } from './pages/activity.js';
 import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
@@ -34,6 +36,7 @@ const NAV = [
   ['dailylog', 'יומן מצב', '📝', DailyLog],
   ['family', 'בני משפחה', '👨‍👩‍👦', Family],
   ['history', 'היסטוריה ושחזור', '🕓', History],
+  ['activity', 'פעילות משתמשים', '📊', Activity],
   ['about', 'מדריך למשפחה', 'ℹ️', About],
   ['settings', 'גיבוי, ייצוא והגדרות', '⚙️', Settings],
 ];
@@ -90,7 +93,8 @@ function Shell() {
   const s = useStore();
   const route = useRoute();
   const [menu, setMenu] = useState(false);
-  const allowed = s.can('read') ? NAV : NAV.filter(n => LIMITED.includes(n[0]));
+  const allowed = (s.can('read') ? NAV : NAV.filter(n => LIMITED.includes(n[0])))
+    .filter(n => n[0] !== 'activity' || (s.me && s.me.email === OWNER_EMAIL)); // רק לבעל המערכת
   const cur = allowed.find(n => n[0] === route[0]) || allowed[0];
   const Page = cur[3];
   const pendingCount = s.can('read') ? pendingItems().length : 0;
@@ -139,6 +143,7 @@ function App() {
         await store.loadAll();
         store.subscribe();
         startReminders();
+        startVisitLog();
         if (alive) setState({ phase: 'app' });
       } catch (e) {
         // בלי אינטרנט: פתיחה מהעותק השמור במכשיר
