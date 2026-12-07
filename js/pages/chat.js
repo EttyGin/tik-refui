@@ -50,7 +50,7 @@ export function Chat() {
   const [text, setText] = useState('');
   const [reply, setReply] = useState(null);
   const [busy, setBusy] = useState(false);
-  const listRef = useRef(); const inputRef = useRef();
+  const listRef = useRef(); const inputRef = useRef(); const sending = useRef(false);
   const firstUnread = useRef(c.lastRead);
   useEffect(() => { startChat(); }, []);
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; if (c.msgs.length) markRead(); }, [c.msgs.length]);
@@ -58,10 +58,11 @@ export function Chat() {
     e && e.preventDefault();
     const body = text.trim();
     if (!body) return;
+    if (sending.current) return; // מונע שליחה כפולה (לחיצה כפולה / Enter + לחיצה)
     if (!navigator.onLine) { toast('אין חיבור לאינטרנט. ההודעה לא נשלחה', 'err'); return; }
-    setBusy(true);
+    sending.current = true; setBusy(true);
     const { data, error } = await sb.from('family_chat').insert({ email: store.me.email, body, reply_to: reply ? reply.id : null }).select().single();
-    setBusy(false);
+    sending.current = false; setBusy(false);
     if (error) { toast('ההודעה לא נשלחה: ' + errText(error), 'err'); return; }
     upsert(data); emit(); setText(''); setReply(null); inputRef.current && inputRef.current.focus();
   }
