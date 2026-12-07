@@ -5,5 +5,5 @@ set -e
 rm -rf dist
 mkdir -p dist
 cp index.html demo.html manifest.webmanifest sw.js dist/
-cp -r css js icons dist/
+cp -r css js icons images dist/
 echo "built dist/"
