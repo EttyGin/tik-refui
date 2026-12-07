@@ -43,7 +43,7 @@ export function useUnread() {
 const dayLabel = d => { const t = todayISO(); return d === t ? 'היום' : fmtDate(d); };
 const isoDay = s => { const d = new Date(s); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const ASSISTANT_EMAIL = 'assistant@tik-refui.local'; // הודעות שהעוזר הממוחשב (Claude) כותב בצ'אט
-const nameOf = e => e === ASSISTANT_EMAIL ? '🤖 נועם – העוזר הממוחשב' : (store.userName(e) || e.split('@')[0]);
+const nameOf = e => e === ASSISTANT_EMAIL ? '🤖 בינה – העוזרת הממוחשבת' : (store.userName(e) || e.split('@')[0]);
 
 export function Chat() {
   useStore();
