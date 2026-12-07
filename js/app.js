@@ -19,10 +19,16 @@ import { Lookup } from './pages/lookup.js';
 import { startReminders } from './reminders.js';
 import { startVisitLog } from './visits.js';
 import { Activity } from './pages/activity.js';
+import { Home } from './pages/home.js';
+import { Details } from './pages/details.js';
+import { Chat, startChat, useUnread } from './pages/chat.js';
 import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
-  ['dashboard', 'לוח בקרה', '🏠', Dashboard],
+  ['dashboard', 'מסך ראשי', '🏠', Home],
+  ['details', 'פרטים כלליים', '📋', Details],
+  ['chat', "צ'אט משפחתי", '💬', Chat],
+  ['overview', 'לוח בקרה מלא', '📊', Dashboard],
   ['review', 'ממתין לאישור', '✅', Review],
   ['lookup', 'בירור פרטים', '🔎', Lookup],
   ['status', 'מצב רפואי נוכחי', '🩺', Status],
@@ -40,7 +46,7 @@ const NAV = [
   ['about', 'מדריך למשפחה', 'ℹ️', About],
   ['settings', 'גיבוי, ייצוא והגדרות', '⚙️', Settings],
 ];
-const LIMITED = ['dashboard', 'doctors', 'calendar'];
+const LIMITED = ['dashboard', 'chat', 'doctors', 'calendar'];
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
@@ -98,12 +104,13 @@ function Shell() {
   const cur = allowed.find(n => n[0] === route[0]) || allowed[0];
   const Page = cur[3];
   const pendingCount = s.can('read') ? pendingItems().length : 0;
+  const unread = useUnread();
   useEffect(() => { setMenu(false); document.title = `${cur[1]} · התיק הרפואי של ${PATIENT_LABEL}`; }, [route.join('/')]);
   useEffect(() => { if (s.conflicts.length) { const c = s.conflicts.shift(); showConflict(c); } }, [s.conflicts.length]);
-  return html`<div class=${'shell ' + (menu ? 'menu-open' : '')}>
+  return html`<div class=${'shell ' + (menu ? 'menu-open' : '') + ' page-' + cur[0]}>
     <aside class="side" aria-label="תפריט ראשי">
-      <div class="brand"><img src="icons/icon.svg" alt="" width="34" height="34" /><div><b>התיק הרפואי</b><small>של ${PATIENT_LABEL}</small></div></div>
-      <nav>${allowed.map(([k, l, i]) => html`<a href=${'#/' + k} class=${k === cur[0] ? 'active' : ''}><span class="ni">${i}</span>${l}${k === 'review' && pendingCount > 0 ? html`<span class="nav-count">${pendingCount}</span>` : ''}</a>`)}</nav>
+      <div class="brand"><span class="brand-heart">💙</span><div><b>אבא 360</b><small>התיק הרפואי של ${PATIENT_LABEL}</small></div><button class="icon-btn side-x" onClick=${() => setMenu(false)} aria-label="סגירת התפריט">✕</button></div>
+      <nav>${allowed.map(([k, l, i]) => html`<a href=${'#/' + k} class=${k === cur[0] ? 'active' : ''}><span class="ni">${i}</span>${l}${k === 'review' && pendingCount > 0 ? html`<span class="nav-count">${pendingCount}</span>` : ''}${k === 'chat' && unread > 0 ? html`<span class="nav-count">${unread}</span>` : ''}</a>`)}</nav>
       <div class="side-foot">
         <div class="me"><b>${s.me.display_name || s.me.email.split('@')[0]}</b><small dir="ltr">${s.me.email}</small></div>
         <button class="link small" onClick=${async () => { await store.clearLocal(); await sb.auth.signOut(); }}>יציאה</button>
@@ -112,11 +119,13 @@ function Shell() {
     <div class="scrim" onClick=${() => setMenu(false)}></div>
     <div class="main">
       <div class="topbar">
-        <button class="icon-btn menu-btn" onClick=${() => setMenu(!menu)} aria-label="תפריט">☰</button>
-        <b class="top-title">${cur[1]}</b>
+        <button class="icon-btn menu-btn" onClick=${() => setMenu(!menu)} aria-label="תפריט – פרטים כלליים וכל המסכים">☰</button>
+        <a class="top-brand" href="#/dashboard" aria-label="למסך הראשי">💙 <b>אבא <span>360</span></b></a>
+        ${cur[0] !== 'dashboard' && html`<b class="top-title">${cur[1]}</b>`}
         <span class=${'sync ' + (s.online ? 'on' : 'off')} title=${s.lastSync ? 'סנכרון אחרון: ' + fmtDateTime(s.lastSync) : ''}>
           ${s.online ? (s.queue.length ? `⏳ ${s.queue.length} ממתינים` : '● מסונכרן') : '○ ללא חיבור'}
         </span>
+        <a class="chat-top" href="#/chat" aria-label=${"צ'אט משפחתי" + (unread ? ` – ${unread} הודעות חדשות` : '')}>💬<span class="chat-top-l">צ'אט</span>${unread > 0 && html`<i class="unread">${unread}</i>`}</a>
         <button class="icon-btn refresh-btn" onClick=${refreshApp} title="רענון — טעינת הגרסה והנתונים העדכניים" aria-label="רענון">🔄</button>
       </div>
       <${UpdateBar} />
@@ -144,6 +153,7 @@ function App() {
         store.subscribe();
         startReminders();
         startVisitLog();
+        startChat();
         if (alive) setState({ phase: 'app' });
       } catch (e) {
         // בלי אינטרנט: פתיחה מהעותק השמור במכשיר

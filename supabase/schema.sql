@@ -417,3 +417,31 @@ language sql stable security definer set search_path = public, auth as $$
 $$;
 revoke execute on function public.owner_sign_ins() from public, anon;
 grant execute on function public.owner_sign_ins() to authenticated;
+
+-- ---------- 10. family_chat: צ'אט משפחתי + סימון הודעות שנקראו (טבלאות חדשות בלבד) ----------
+create table public.family_chat (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  email text not null default public.my_email(),
+  body text not null check (char_length(btrim(body)) between 1 and 4000),
+  reply_to uuid references public.family_chat(id),
+  edited_at timestamptz,
+  deleted_at timestamptz
+);
+create index family_chat_created_idx on public.family_chat (created_at desc);
+alter table public.family_chat enable row level security;
+create policy chat_select on public.family_chat for select to authenticated using (public.my_role() is not null);
+create policy chat_insert on public.family_chat for insert to authenticated
+  with check (email = public.my_email() and public.my_role() is not null);
+create policy chat_update_own on public.family_chat for update to authenticated
+  using (email = public.my_email()) with check (email = public.my_email());
+create trigger audit after insert or update or delete on public.family_chat for each row execute function public.audit_row();
+alter publication supabase_realtime add table public.family_chat;
+create table public.chat_reads (
+  email text primary key default public.my_email(),
+  last_read_at timestamptz not null default now()
+);
+alter table public.chat_reads enable row level security;
+create policy reads_own_select on public.chat_reads for select to authenticated using (email = public.my_email());
+create policy reads_own_insert on public.chat_reads for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
+create policy reads_own_update on public.chat_reads for update to authenticated using (email = public.my_email()) with check (email = public.my_email());

@@ -40,7 +40,7 @@ function EscortForm({ t }) {
       ${t.escort && html`<button class="btn" onClick=${() => save('')}>הסרת המלווה</button>`}
       <button class="btn" onClick=${closeModal}>ביטול</button></div>`;
 }
-const pickEscort = t => openModal('🤝 מי ילווה את אבא?', html`<${EscortForm} t=${t} />`);
+export const pickEscort = t => openModal('🤝 מי ילווה את אבא?', html`<${EscortForm} t=${t} />`);
 
 function TaskCard({ t, showDate = true }) {
   const late = OPEN_STATUSES.includes(t.status) && taskDate(t) && taskDate(t) < todayISO();

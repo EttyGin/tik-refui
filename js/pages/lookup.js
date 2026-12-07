@@ -16,7 +16,7 @@ const Docs = ({ docs }) => docs.length ? html`<div class="doc-chips">${docs.map(
 const EvLink = ({ e }) => html`<a href=${'#/timeline/' + e.id}>${icon(EVENT_TYPES, e.event_type)} ${e.title || label(EVENT_TYPES, e.event_type)}</a>`;
 
 // ---------- בדיקות והדמיות ----------
-const TESTS = [
+export const TESTS = [
   { key: 'pet', label: 'PET-CT', types: ['pet_ct'], re: /pet/i },
   { key: 'ct', label: 'CT', types: ['ct'], re: /(^|[^a-z])ct([^a-z]|$)|סיטי/i, not: /pet/i },
   { key: 'mri', label: 'MRI', re: /mri|אם.?אר.?אי/i, not: /הפניה|התחייבות/ },
@@ -27,7 +27,7 @@ const TESTS = [
   { key: 'onc', label: 'ביקור אונקולוג', types: ['oncologist'], re: /ביקור אונקולוג/ },
   { key: 'er', label: 'מיון ואשפוזים', types: ['er', 'hospitalization'], re: /מיון|אשפוז/ },
 ];
-function testHistory(t) {
+export function testHistory(t) {
   const ok = s => t.re.test(s || '') && !(t.not && t.not.test(s || ''));
   const byDate = new Map();
   const add = (d, k, x) => { if (!d) return; if (!byDate.has(d)) byDate.set(d, { date: d, events: [], docs: [] }); byDate.get(d)[k].push(x); };
