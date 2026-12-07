@@ -129,7 +129,7 @@ export function Home() {
   const full = s.can('read');
   return html`<div class="home">
     <header class="hero">
-      <div class="hero-brand"><span class="hero-heart">💙</span><div><h1>אבא <span>360</span></h1><p>התיק הרפואי המלא של אבא במקום אחד</p></div></div>
+      <div class="hero-brand"><span class="hero-photo"><img src="images/aba.jpg" alt="אבא" width="96" height="96" /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p>התיק הרפואי המלא של אבא במקום אחד</p></div></div>
       <p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       ${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} פריטים ממתינים לאישור</a>`}
     </header>
