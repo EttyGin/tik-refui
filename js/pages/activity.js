@@ -6,6 +6,7 @@ import { ROLES, label } from '../schema.js';
 import { OWNER_EMAIL } from '../config.js';
 import { DocChip } from './documents.js';
 import { PhotoStrip } from './album.js';
+import { useReactions, REACTIONS } from '../reactions.js';
 
 const KINDS = [
   ['documents', 'מסמכים', '📁', r => r.doc_date, r => html`<${DocChip} d=${r} small />`],
@@ -18,6 +19,15 @@ const KINDS = [
   ['side_effects', 'תופעות לוואי', '⚠️', r => r.report_date, r => html`<a href="#/medications">${(r.description || '').slice(0, 60)}</a>`],
 ];
 const rowsOf = k => ['photo', 'video', 'writing'].includes(k) ? store.rows('memories').filter(m => m.kind === k) : store.rows(k);
+const memIcon = m => m.kind === 'photo' ? '🖼️' : m.kind === 'video' ? '🎬' : '✍';
+const memTitle = m => (m.kind === 'writing' ? m.title : m.caption) || (m.kind === 'photo' ? 'תמונה' : m.kind === 'video' ? 'סרטון' : 'כתבה') + (m.item_date ? ' מ־' + fmtDate(m.item_date) : '');
+// סיכום צפיות לפי פריט: [{ m, n, last }]
+function viewItems(views) {
+  const by = new Map();
+  views.forEach(v => { const x = by.get(v.memory_id) || { n: 0, last: v.at }; x.n++; if (v.at > x.last) x.last = v.at; by.set(v.memory_id, x); });
+  return [...by].map(([id, x]) => ({ m: store.get('memories', id), ...x })).filter(x => x.m).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last));
+}
+const ViewList = ({ items }) => html`<ol class="answer-list">${items.slice(0, 150).map(x => html`<li><b class="ed-date">${x.n}×</b><div class="ed-body">${memIcon(x.m)} ${memTitle(x.m).slice(0, 70)} <small class="muted">· אחרונה: ${fmtDateTime(x.last)}</small></div></li>`)}</ol>`;
 const ago = iso => { const d = (Date.now() - new Date(iso)) / 86400000; return d < 1 ? 'היום' : d < 2 ? 'אתמול' : `לפני ${Math.floor(d)} ימים`; };
 
 function Uploads({ email }) {
@@ -34,11 +44,15 @@ export function Activity() {
   const [logins, setLogins] = useState(null);
   const [auth, setAuth] = useState([]);
   const [err, setErr] = useState('');
+  const [views, setViews] = useState(null);
+  const reacts = useReactions();
   useEffect(() => {
     (async () => {
       const { data, error } = await sb.from('login_log').select('*').order('at', { ascending: false }).limit(5000);
       if (error) { setErr(errText(error)); setLogins([]); } else setLogins(data);
       const r = await sb.rpc('owner_sign_ins'); if (!r.error) setAuth(r.data || []);
+      const v = await sb.from('memory_views').select('memory_id,email,at').order('at', { ascending: false }).limit(20000);
+      setViews(v.error ? [] : v.data);
     })();
   }, []);
   if (!s.me || s.me.email !== OWNER_EMAIL) return html`<${Empty}>המסך הזה זמין רק לבעל המערכת.</${Empty}>`;
@@ -60,9 +74,16 @@ export function Activity() {
         <small>כניסה אחרונה: <b>${fmtDateTime(l[0].at)}</b> (${ago(l[0].at)}) · ${l[0].device || ''}</small>` : ''}</p>
       <small class="muted">${a && a.last_sign_in ? `התחברות אחרונה עם Google: ${fmtDateTime(a.last_sign_in)} · ראשונה: ${fmtDate(a.first_sign_in)}` : 'עדיין לא התחבר אף פעם'}</small>
       ${l.length > 0 && html`<details class="act-group"><summary>כל הכניסות (${l.length})</summary><ol class="act-logins">${l.slice(0, 200).map(x => html`<li>${fmtDateTime(x.at)} <small class="muted">· ${x.device || ''}</small></li>`)}</ol></details>`}
+      ${(() => { const vs = (views || []).filter(v => v.email === u.email); const items = viewItems(vs); const rs = reacts.filter(r => r.email === u.email);
+        return html`<h4 class="act-h">מה צפה באלבום</h4>
+        ${views === null ? html`<p class="muted small">טוען…</p>` : vs.length ? html`<details class="act-group"><summary>👁 <b>${vs.length}</b> צפיות ב־<b>${items.length}</b> פריטים <small class="muted">· אחרונה ${fmtDateTime(vs[0].at)}</small></summary><${ViewList} items=${items} /></details>` : html`<p class="muted small">עדיין לא צפה בתמונות, סרטונים או כתבות.</p>`}
+        ${rs.length > 0 && html`<p class="small">סימן: ${REACTIONS.map(([k, ic]) => { const n = rs.filter(r => r.kind === k).length; return n ? `${ic} ${n} ` : ''; })}</p>`}`; })()}
       <h4 class="act-h">מה העלה</h4>
       <${Uploads} email=${u.email} />
     </article>`;
   })}</div>`}
+  ${views && views.length > 0 && html`<details class="card act-top"><summary><b>👁 הכי נצפים באלבום</b> <small class="muted">(${views.length} צפיות בסך הכול)</small></summary>
+    <ol class="answer-list">${viewItems(views).slice(0, 60).map(x => { const per = {}; views.filter(v => v.memory_id === x.m.id).forEach(v => per[v.email] = (per[v.email] || 0) + 1);
+      return html`<li><b class="ed-date">${x.n}×</b><div class="ed-body">${memIcon(x.m)} ${memTitle(x.m).slice(0, 70)}<small class="muted">${Object.entries(per).map(([e, n]) => `${store.userName(e) || e.split('@')[0]} ${n}`).join(' · ')}</small></div></li>`; })}</ol></details>`}
   ${system > 0 && html`<p class="muted small">עוד ${system} רשומות הוזנו על ידי העוזר הממוחשב (Claude), מתוך מסמכים והודעות שקרא.</p>`}`;
 }

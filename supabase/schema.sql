@@ -445,3 +445,30 @@ alter table public.chat_reads enable row level security;
 create policy reads_own_select on public.chat_reads for select to authenticated using (email = public.my_email());
 create policy reads_own_insert on public.chat_reads for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
 create policy reads_own_update on public.chat_reads for update to authenticated using (email = public.my_email()) with check (email = public.my_email());
+
+-- ---------- 11. memory_reactions + memory_views: לייקים וצפיות באלבום (טבלאות חדשות בלבד) ----------
+create table public.memory_reactions (
+  memory_id uuid not null references public.memories(id) on delete cascade,
+  email text not null default public.my_email(),
+  kind text not null default 'like' check (kind in ('like', 'heart', 'pray')),
+  created_at timestamptz not null default now(),
+  primary key (memory_id, email, kind)
+);
+alter table public.memory_reactions enable row level security;
+create policy react_select on public.memory_reactions for select to authenticated using (public.my_role() is not null);
+create policy react_insert on public.memory_reactions for insert to authenticated
+  with check (email = public.my_email() and public.my_role() is not null);
+create policy react_delete_own on public.memory_reactions for delete to authenticated using (email = public.my_email());
+alter publication supabase_realtime add table public.memory_reactions;
+-- צפיות: כל אחד רושם רק את הצפיות של עצמו; רק בעל המערכת (is_owner) יכול לקרוא.
+create table public.memory_views (
+  id bigint generated always as identity primary key,
+  memory_id uuid not null references public.memories(id) on delete cascade,
+  email text not null default public.my_email(),
+  at timestamptz not null default now()
+);
+create index memory_views_memory_idx on public.memory_views (memory_id);
+alter table public.memory_views enable row level security;
+create policy views_insert_own on public.memory_views for insert to authenticated
+  with check (email = public.my_email() and public.my_role() is not null);
+create policy views_owner_select on public.memory_views for select to authenticated using (public.is_owner());

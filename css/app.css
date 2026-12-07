@@ -531,3 +531,13 @@ h1, h2 { color: var(--navy); }
 @media (max-width: 760px) { .hero-photo img { width: 82px; height: 82px; } }
 .hero-brand { max-width: 100%; } .hero-brand > div { min-width: 0; }
 @media (max-width: 520px) { .hero-brand { flex-direction: column; text-align: center; gap: .45rem; } }
+/* לייקים באלבום */
+.react-bar { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin: .5rem 0; }
+.react-btn { font: inherit; display: inline-flex; align-items: center; gap: .3rem; border: 1px solid #d6e5f6; background: #fff; border-radius: 99px; padding: .35rem .85rem; cursor: pointer; font-size: 1rem; }
+.react-btn span { font-size: .9rem; color: var(--muted); }
+.react-btn.on { background: var(--primary-soft); border-color: var(--primary-2); }
+.react-btn.on span { color: var(--primary); font-weight: 700; }
+.react-btn:hover { border-color: var(--primary-2); }
+.react-who { flex-basis: 100%; color: var(--muted); }
+.react-count { white-space: nowrap; font-size: .85rem; margin-inline-start: .3rem; }
+.act-top { padding: .8rem 1rem; } .act-top summary { cursor: pointer; }
