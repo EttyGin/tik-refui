@@ -98,6 +98,18 @@ function NoAccess({ email }) {
   </div></div>`;
 }
 
+// היסטוריית ניווט בתוך האפליקציה – לכפתור החץ "חזרה"
+const navStack = [location.hash || '#/dashboard'];
+addEventListener('hashchange', () => {
+  const h = location.hash || '#/dashboard';
+  if (navStack.length > 1 && navStack[navStack.length - 2] === h) navStack.pop();
+  else if (navStack[navStack.length - 1] !== h) navStack.push(h);
+});
+function goBack() {
+  if (navStack.length > 1) history.back();
+  else location.hash = '#/dashboard';
+}
+
 function Shell() {
   const s = useStore();
   const route = useRoute();
@@ -123,6 +135,7 @@ function Shell() {
     <div class="main">
       <div class="topbar">
         <button class="icon-btn menu-btn" onClick=${() => setMenu(!menu)} aria-label="תפריט – פרטים כלליים וכל המסכים">☰</button>
+        ${(cur[0] !== 'dashboard' || route[1]) && html`<button class="back-btn" onClick=${goBack} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם">➜</button>`}
         <a class="top-brand" href="#/dashboard" aria-label="למסך הראשי">💙 <b>אבא <span>360</span></b></a>
         ${cur[0] !== 'dashboard' && html`<b class="top-title">${cur[1]}</b>`}
         <span class=${'sync ' + (s.online ? 'on' : 'off')} title=${s.lastSync ? 'סנכרון אחרון: ' + fmtDateTime(s.lastSync) : ''}>

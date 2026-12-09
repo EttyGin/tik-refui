@@ -630,3 +630,8 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .ai-form textarea { width: 100%; }
 .ex-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: -.35rem; }
 .ex-btn { background: #f1e9ff; color: #5b2a9a; border-color: #e0d0fb; }
+
+/* v0.7.3 – כפתור חזרה בסרגל העליון */
+.back-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%;
+  background: #e8f1fc; color: var(--navy); font-size: 1.25rem; cursor: pointer; transition: background .15s, transform .15s; }
+.back-btn:hover { background: #d6e7fa; } .back-btn:active { transform: scale(.9); }
