@@ -2,9 +2,11 @@ import { html, useState, useStore, store, fmtDate, matches, HEB_MONTHS, parseDat
 import { EVENT_TYPES, TASK_KINDS, TASK_STATUS, VERIFICATION, label, icon } from '../schema.js';
 import { PageHead, Search, AddBtn, editRecord, deleteRecord, refLabel, VerifBadge, SourceBadge, Details, Empty, Meta } from '../components.js';
 import { DocChip, uploadDialog } from './documents.js';
+import { AiForEvent, useAi } from '../ai.js';
 
 export function Timeline({ route }) {
   const s = useStore();
+  const ai = useAi();
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
   const [doc, setDoc] = useState('');
@@ -44,7 +46,7 @@ export function Timeline({ route }) {
         <div class="tl-top"><span class="tl-date">${fmtDate(e.event_date)}${e.event_time ? ' · ' + e.event_time.slice(0, 5) : ''}</span>
           <span class="tl-type">${label(EVENT_TYPES, e.event_type)}</span>${e.verification !== 'verified' && html`<${VerifBadge} v=${e.verification} />`}${e._pending && html`<span class="badge">ממתין לסנכרון</span>`}</div>
         <b>${e.title || label(EVENT_TYPES, e.event_type)}</b>
-        <small class="muted">${[refLabel('doctors', e.doctor_id), refLabel('institutions', e.institution_id), e.escorts && 'ליווה: ' + e.escorts, docs && `📎 ${docs} מסמכים`].filter(Boolean).join(' · ')}</small>
+        <small class="muted">${[refLabel('doctors', e.doctor_id), refLabel('institutions', e.institution_id), e.escorts && 'ליווה: ' + e.escorts, docs && `📎 ${docs} מסמכים`, ai.some(a => a.event_id === e.id) && '🧠 פרשנות AI'].filter(Boolean).join(' · ')}</small>
         ${(e.summary || e.doctor_said) && html`<p class="tl-snip">${(e.summary || e.doctor_said).slice(0, 220)}${(e.summary || e.doctor_said).length > 220 ? '…' : ''}</p>`}
       </div></li>`;
   })}</ol>` : html`<${Empty}>${s.rows('events').length ? 'לא נמצאו אירועים שמתאימים לסינון' : 'עדיין אין אירועים בציר הזמן. אפשר להוסיף אירועים גם בדיעבד — החל מיום גילוי המחלה.'}</${Empty}>`}`;
@@ -72,6 +74,7 @@ function EventView({ id }) {
       <div class="card-head"><h2>📎 מסמכים מקושרים (${docs.length})</h2>${s.can('write') && html`<button class="btn small" onClick=${() => uploadDialog({ event_id: id, doc_date: e.event_date, doctor_id: e.doctor_id, institution_id: e.institution_id })}>＋ העלאה</button>`}</div>
       ${docs.length ? html`<div class="doc-chips">${docs.map(d => html`<${DocChip} d=${d} />`)}</div>` : html`<p class="muted">אין מסמכים מקושרים. כל נתון רפואי צריך להיות מקושר למקור — כדאי לצרף את סיכום הביקור.</p>`}
     </section>
+    <${AiForEvent} eventId=${id} docIds=${docs.map(d => d.id)} />
     <section class="card">
       <div class="card-head"><h2>משימות שנובעות מהאירוע (${tasks.length})</h2>${s.can('write') && html`<button class="btn small" onClick=${makeTask}>＋ משימה מההמלצה</button>`}</div>
       ${tasks.length ? html`<ul class="list compact">${tasks.map(t => html`<li class="row-item" onClick=${() => editRecord('tasks', t)}><span class="ri-icon">${icon(TASK_KINDS, t.kind)}</span>

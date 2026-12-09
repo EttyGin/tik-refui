@@ -23,6 +23,7 @@ import { Home } from './pages/home.js';
 import { Details } from './pages/details.js';
 import { Chat, startChat, useUnread } from './pages/chat.js';
 import { startShopping } from './shopping.js';
+import { AiOpinions, startAi } from './ai.js';
 import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
@@ -38,6 +39,7 @@ const NAV = [
   ['medications', 'תרופות ותופעות לוואי', '💊', Medications],
   ['doctors', 'רופאים ואנשי קשר', '👨‍⚕️', Doctors],
   ['documents', 'מסמכים', '📁', Documents],
+  ['ai', 'חוות דעת AI', '🧠', AiOpinions],
   ['album', 'אלבום וכתבים', '🖼️', Album],
   ['calendar', 'יומן ומשימות', '📅', Calendar],
   ['dailylog', 'יומן מצב', '📝', DailyLog],
@@ -156,6 +158,7 @@ function App() {
         startVisitLog();
         startChat();
         startShopping();
+        startAi();
         if (alive) setState({ phase: 'app' });
       } catch (e) {
         // בלי אינטרנט: פתיחה מהעותק השמור במכשיר

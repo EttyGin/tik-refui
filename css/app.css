@@ -618,3 +618,13 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .react-chip { font: inherit; display: inline-flex; align-items: center; gap: .15rem; background: #fff; border: 1px solid #d6e5f6; border-radius: 99px; padding: .05rem .45rem; font-size: 1rem; cursor: pointer; }
 .react-chip span { font-size: .8rem; color: var(--muted); } .react-chip.on { background: var(--primary-soft); border-color: var(--primary-2); }
 .react-names { color: var(--muted); font-size: .75rem; }
+
+/* v0.7 – חוות דעת AI */
+.ai-warn { background: #fff7e0; border: 1px solid #f3d98b; color: #7a5a00; border-radius: 12px; padding: .55rem .8rem; font-size: .9rem; margin: .4rem 0 .8rem; }
+.ai-chip { display: inline-block; font-size: .88rem; background: #f1e9ff; color: #5b2a9a; border-radius: 8px; padding: .3rem .6rem; text-decoration: none; }
+.ai-chip:hover { background: #e6d8ff; }
+.ai-card { border-top: 3px solid #b08be8; }
+.ai-links { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.ai-links a.doc-chip { text-decoration: none; }
+.ai-body .pre { line-height: 1.75; font-size: 1.02rem; }
+.ai-form textarea { width: 100%; }

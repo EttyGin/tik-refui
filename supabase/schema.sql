@@ -507,3 +507,27 @@ create policy creact_insert on public.chat_reactions for insert to authenticated
 create policy creact_update on public.chat_reactions for update to authenticated using (email = public.my_email()) with check (email = public.my_email());
 create policy creact_delete on public.chat_reactions for delete to authenticated using (email = public.my_email());
 alter publication supabase_realtime add table public.chat_reactions;
+
+-- ---------- 13. ai_opinions (חוות דעת של מודלי AI – ג'מיני, ChatGPT וכו' – מקושרות לאירוע/מסמך). טבלה חדשה בלבד ----------
+create table public.ai_opinions (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  created_by text not null default public.my_email(),
+  updated_at timestamptz,
+  updated_by text,
+  model text not null default 'Gemini' check (char_length(btrim(model)) between 1 and 60),
+  title text not null check (char_length(btrim(title)) between 1 and 200),
+  body text not null check (char_length(body) between 1 and 50000),
+  question text,
+  opinion_date date not null default current_date,
+  event_id uuid references public.events(id) on delete set null,
+  document_id uuid references public.documents(id) on delete set null,
+  deleted_at timestamptz
+);
+create index ai_opinions_event_idx on public.ai_opinions (event_id);
+alter table public.ai_opinions enable row level security;
+create policy aiop_select on public.ai_opinions for select to authenticated using (public.can_read());
+create policy aiop_insert on public.ai_opinions for insert to authenticated with check (public.can_write() and created_by = public.my_email());
+create policy aiop_update on public.ai_opinions for update to authenticated using (public.can_write()) with check (public.can_write());
+create trigger audit after insert or update or delete on public.ai_opinions for each row execute function public.audit_row();
+alter publication supabase_realtime add table public.ai_opinions;
