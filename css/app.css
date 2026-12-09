@@ -628,3 +628,5 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .ai-links a.doc-chip { text-decoration: none; }
 .ai-body .pre { line-height: 1.75; font-size: 1.02rem; }
 .ai-form textarea { width: 100%; }
+.ex-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: -.35rem; }
+.ex-btn { background: #f1e9ff; color: #5b2a9a; border-color: #e0d0fb; }

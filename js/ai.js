@@ -36,6 +36,11 @@ function Form({ row, defaults }) {
   const set = k => e => setV({ ...v, [k]: e.target.value });
   const events = store.rows('events').slice().sort((a, b) => b.event_date.localeCompare(a.event_date));
   const docs = store.rows('documents').filter(d => !v.event_id || d.event_id === v.event_id);
+  const ev = v.event_id && store.get('events', v.event_id);
+  // דוגמאות שמתאימות לאירוע שנבחר – אפשר להכניס בלחיצה במקום להקליד
+  const exTitle = ev ? `פרשנות ${v.model || 'AI'}: ${ev.title || 'אירוע'} (${fmtDate(ev.event_date)})` : 'למשל: השוואת MRI מוח 12/2026 מול 06/2026';
+  const exQuestion = ev ? `תסביר לי בשפה פשוטה את התוצאות של "${ev.title || 'הבדיקה'}" מ־${fmtDate(ev.event_date)}, ותשווה לבדיקה הקודמת מאותו סוג. מה השתנה ומה נשאר יציב?` : 'תסביר לי בשפה פשוטה את התוצאות, ותשווה לבדיקה הקודמת מאותו סוג. מה השתנה ומה נשאר יציב?';
+  const ExBtn = ({ k, text }) => html`<button type="button" class="btn small ex-btn" onClick=${() => setV({ ...v, [k]: text.replace(/^למשל:\s*/, '') })}>⤵ להכניס את הדוגמה</button>`;
   async function save(e) {
     e.preventDefault();
     if (!v.title.trim() || !v.body.trim()) { toast('צריך כותרת ותוכן', 'err'); return; }
@@ -54,12 +59,14 @@ function Form({ row, defaults }) {
       <label class="field"><span>מודל</span><input list="ai-models" value=${v.model} onInput=${set('model')} /></label>
       <datalist id="ai-models">${AI_MODELS.map(m => html`<option value=${m} />`)}</datalist>
       <label class="field"><span>תאריך</span><input type="date" value=${v.opinion_date} onInput=${set('opinion_date')} /></label>
-      <label class="field span2"><span>כותרת<b class="req"> *</b></span><input value=${v.title} onInput=${set('title')} placeholder="למשל: השוואת MRI מוח 12/2026 מול 06/2026" /></label>
+      <label class="field span2"><span>כותרת<b class="req"> *</b></span><input value=${v.title} onInput=${set('title')} placeholder=${exTitle} /></label>
+      ${!v.title && html`<div class="span2 ex-row"><${ExBtn} k="title" text=${exTitle} /></div>`}
       <label class="field span2"><span>קשור לאירוע בציר הזמן</span><select value=${v.event_id} onChange=${e => setV({ ...v, event_id: e.target.value, document_id: '' })}>
         <option value="">— ללא —</option>${events.map(x => html`<option value=${x.id}>${fmtDate(x.event_date)} · ${x.title || ''}</option>`)}</select></label>
       <label class="field span2"><span>קשור למסמך</span><select value=${v.document_id} onChange=${set('document_id')}>
         <option value="">— ללא —</option>${docs.map(x => html`<option value=${x.id}>${x.title}</option>`)}</select></label>
-      <label class="field span2"><span>מה שאלנו את המודל (לא חובה)</span><textarea rows="2" value=${v.question} onInput=${set('question')}></textarea></label>
+      <label class="field span2"><span>מה שאלנו את המודל (לא חובה)</span><textarea rows="2" value=${v.question} onInput=${set('question')} placeholder=${exQuestion}></textarea></label>
+      ${!v.question && html`<div class="span2 ex-row"><${ExBtn} k="question" text=${exQuestion} /><button type="button" class="btn small ex-btn" onClick=${() => { navigator.clipboard?.writeText(exQuestion).then(() => toast('השאלה הועתקה – אפשר להדביק אותה בג׳מיני 📋')); }}>📋 העתקה לשאול את ג׳מיני</button></div>`}
       <label class="field span2"><span>חוות הדעת – הדביקו כאן את התשובה<b class="req"> *</b></span><textarea rows="12" value=${v.body} onInput=${set('body')}></textarea></label>
     </div>
     <div class="form-actions"><button class="btn primary" disabled=${busy}>${busy ? 'שומר…' : 'שמירה'}</button><button type="button" class="btn" onClick=${closeModal}>ביטול</button></div>
