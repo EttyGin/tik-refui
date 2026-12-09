@@ -38,7 +38,7 @@ function Form({ row, defaults }) {
   const docs = store.rows('documents').filter(d => !v.event_id || d.event_id === v.event_id);
   const ev = v.event_id && store.get('events', v.event_id);
   // דוגמאות שמתאימות לאירוע שנבחר – אפשר להכניס בלחיצה במקום להקליד
-  const exTitle = ev ? `פרשנות ${v.model || 'AI'}: ${ev.title || 'אירוע'} (${fmtDate(ev.event_date)})` : 'למשל: השוואת MRI מוח 12/2026 מול 06/2026';
+  const exTitle = ev ? `${ev.title || "אירוע"} (${fmtDate(ev.event_date)})` : 'למשל: השוואת MRI מוח 12/2026 מול 06/2026';
   const exQuestion = ev ? `תסביר לי בשפה פשוטה את התוצאות של "${ev.title || 'הבדיקה'}" מ־${fmtDate(ev.event_date)}, ותשווה לבדיקה הקודמת מאותו סוג. מה השתנה ומה נשאר יציב?` : 'תסביר לי בשפה פשוטה את התוצאות, ותשווה לבדיקה הקודמת מאותו סוג. מה השתנה ומה נשאר יציב?';
   const ExBtn = ({ k, text }) => html`<button type="button" class="btn small ex-btn" onClick=${() => setV({ ...v, [k]: text.replace(/^למשל:\s*/, '') })}>⤵ להכניס את הדוגמה</button>`;
   async function save(e) {
