@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, sb, store, useStore, useRoute, Toasts, toast, errText, fmtDateTime } from './lib.js';
-import { ModalHost, showConflict } from './components.js';
+import { ModalHost, showConflict, closeModal } from './components.js';
 import { PATIENT_LABEL, APP_VERSION, OWNER_EMAIL } from './config.js';
 import { Dashboard } from './pages/dashboard.js';
 import { Status } from './pages/status.js';
@@ -22,6 +22,7 @@ import { Activity } from './pages/activity.js';
 import { Home } from './pages/home.js';
 import { Details } from './pages/details.js';
 import { Chat, startChat, useUnread } from './pages/chat.js';
+import { startShopping } from './shopping.js';
 import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
@@ -105,7 +106,7 @@ function Shell() {
   const Page = cur[3];
   const pendingCount = s.can('read') ? pendingItems().length : 0;
   const unread = useUnread();
-  useEffect(() => { setMenu(false); document.title = `${cur[1]} · התיק הרפואי של ${PATIENT_LABEL}`; }, [route.join('/')]);
+  useEffect(() => { setMenu(false); closeModal(); document.title = `${cur[1]} · התיק הרפואי של ${PATIENT_LABEL}`; }, [route.join('/')]);
   useEffect(() => { if (s.conflicts.length) { const c = s.conflicts.shift(); showConflict(c); } }, [s.conflicts.length]);
   return html`<div class=${'shell ' + (menu ? 'menu-open' : '') + ' page-' + cur[0]}>
     <aside class="side" aria-label="תפריט ראשי">
@@ -154,6 +155,7 @@ function App() {
         startReminders();
         startVisitLog();
         startChat();
+        startShopping();
         if (alive) setState({ phase: 'app' });
       } catch (e) {
         // בלי אינטרנט: פתיחה מהעותק השמור במכשיר

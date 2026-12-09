@@ -4,7 +4,8 @@
 import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, todayISO, daysBetween, taskDate, HEB_DAYS, toast, errText } from '../lib.js';
 import { upcomingTasks, OPEN_STATUSES } from '../derive.js';
 import { TASK_KINDS, icon } from '../schema.js';
-import { refLabel, editRecord, personName } from '../components.js';
+import { refLabel, editRecord, personName, openModal, closeModal } from '../components.js';
+import { ShoppingList, useShopping, addToShopping } from '../shopping.js';
 import { DocChip } from './documents.js';
 import { pickEscort } from './calendar.js';
 import { useRecentActivity, describeAudit } from './dashboard.js';
@@ -61,7 +62,7 @@ function NextTask() {
   }
   const d = t && taskDate(t);
   const late = d && d < todayISO();
-  return html`<section class="hb hb-card c-green">
+  return html`<section class="hb hb-card hb-task c-green">
     <div class="hb-head"><span class="hb-icon">✅</span><h2>המשימה הבאה</h2></div>
     ${t ? html`<div class="task-big" onClick=${() => editRecord('tasks', t)}>
         <b>${t.title}</b>
@@ -76,57 +77,81 @@ function NextTask() {
   </section>`;
 }
 
-// ---------- 3. תרופות ----------
-function Meds() {
-  const meds = store.rows('medications');
-  const now = meds.filter(m => m.status !== 'stopped').sort((a, b) => (a.status === 'planned') - (b.status === 'planned') || a.name.localeCompare(b.name, 'he'));
-  const past = meds.filter(m => m.status === 'stopped').sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
-  const Row = ({ m, stopped }) => html`<li onClick=${() => editRecord('medications', m)}>
-    <b>${m.name}</b>${m.status === 'planned' ? html`<span class="badge">מתוכננת</span>` : ''}
-    <span>${stopped ? [m.start_date && 'מ־' + fmtDate(m.start_date), m.end_date && 'עד ' + fmtDate(m.end_date)].filter(Boolean).join(' ') : [m.dose, m.frequency].filter(Boolean).join(' · ') || '—'}</span></li>`;
-  return html`<section class="hb hb-card c-blue">
-    <div class="hb-head"><span class="hb-icon">💊</span><h2>תרופות</h2><a class="hb-more" href="#/medications">הכול ←</a></div>
-    <h3 class="hb-sub">לוקח עכשיו (${now.length})</h3>
-    ${now.length ? html`<ul class="med-list">${now.map(m => html`<${Row} m=${m} />`)}</ul>` : html`<p class="muted">לא רשומות תרופות פעילות</p>`}
-    ${past.length > 0 && html`<details class="fold"><summary>לקח בעבר (${past.length})</summary><ul class="med-list past">${past.map(m => html`<${Row} m=${m} stopped />`)}</ul></details>`}
-  </section>`;
+// ---------- 3. ריבועים: תרופות / רשימת קניות / בדיקות / עדכונים / פרטים כלליים ----------
+// כל ריבוע פותח חלון עם התוכן המלא – כך המסך הראשי נשאר קליל.
+const medsNow = () => store.rows('medications').filter(m => m.status !== 'stopped').sort((a, b) => (a.status === 'planned') - (b.status === 'planned') || a.name.localeCompare(b.name, 'he'));
+const medsPast = () => store.rows('medications').filter(m => m.status === 'stopped').sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
+
+function MedsBody() {
+  useStore(); const shop = useShopping();
+  const now = medsNow(), past = medsPast();
+  const inCart = m => shop.some(r => r.status === 'needed' && r.medication_id === m.id);
+  const Row = ({ m, stopped }) => html`<li class="med-card">
+    <div class="med-top"><b onClick=${() => editRecord('medications', m)}>${m.name}</b>${m.status === 'planned' ? html`<span class="badge">מתוכננת</span>` : ''}
+      ${!stopped && store.can('write') && html`<button class=${'shop-btn' + (inCart(m) ? ' on' : '')} disabled=${inCart(m)} onClick=${() => addToShopping(m.name, m.id)}>${inCart(m) ? '🛒 ברשימה' : '🛒 נגמר'}</button>`}</div>
+    ${stopped
+      ? html`<span class="muted">${[m.start_date && 'מ־' + fmtDate(m.start_date), m.end_date && 'עד ' + fmtDate(m.end_date)].filter(Boolean).join(' ') || 'הופסקה'}</span>`
+      : html`<dl class="med-dl">
+          ${m.dose && html`<dt>מינון</dt><dd>${m.dose}</dd>`}
+          ${m.frequency && html`<dt>מתי</dt><dd>${m.frequency}</dd>`}
+          ${m.route && html`<dt>איך</dt><dd>${m.route}</dd>`}
+          ${m.purpose && html`<dt>למה</dt><dd>${m.purpose}</dd>`}
+          ${!m.dose && !m.frequency && html`<dd class="muted">לא רשום מינון – אפשר ללחוץ על השם ולהשלים</dd>`}
+        </dl>`}
+    ${m.dose_changes && html`<details class="fold"><summary>שינויים במינון</summary><p class="pre small">${m.dose_changes}</p></details>`}
+  </li>`;
+  return html`<div class="sheet">
+    <h3 class="sheet-sub">💊 לוקח עכשיו (${now.length})</h3>
+    ${now.length ? html`<ul class="med-cards">${now.map(m => html`<${Row} m=${m} />`)}</ul>` : html`<p class="muted">לא רשומות תרופות פעילות</p>`}
+    <h3 class="sheet-sub past">🗂️ לקח בעבר (${past.length})</h3>
+    ${past.length ? html`<details class="fold"><summary>הצגת התרופות שהופסקו</summary><ul class="med-cards past">${past.map(m => html`<${Row} m=${m} stopped />`)}</ul></details>` : html`<p class="muted">אין תרופות שהופסקו</p>`}
+    <div class="form-actions"><a class="btn" href="#/medications" onClick=${closeModal}>למסך התרופות המלא ←</a></div>
+  </div>`;
 }
 
-// ---------- 4. תוצאות בדיקות אחרונות ----------
-function Results() {
+const latestResults = () => {
   const today = todayISO();
-  const rows = TESTS.filter(t => !['onc', 'er'].includes(t.key)).map(t => {
+  return TESTS.filter(t => !['onc', 'er'].includes(t.key)).map(t => {
     const g = testHistory(t).find(g => g.date <= today);
     if (!g) return null;
     const e = g.events[0];
-    const text = e ? (e.conclusions || e.summary || e.title) : (g.docs[0] && g.docs[0].title);
-    return { t, g, e, text };
+    return { t, g, e, text: e ? (e.conclusions || e.summary || e.title) : (g.docs[0] && g.docs[0].title) };
   }).filter(Boolean).sort((a, b) => b.g.date.localeCompare(a.g.date));
-  return html`<section class="hb hb-card c-purple">
-    <div class="hb-head"><span class="hb-icon">🧪</span><h2>תוצאות בדיקות אחרונות</h2><a class="hb-more" href="#/lookup">בירור ←</a></div>
-    ${rows.length ? html`<ul class="res-list">${rows.map(r => html`<li onClick=${() => { location.hash = r.e ? '#/timeline/' + r.e.id : '#/lookup/' + encodeURIComponent(r.t.label); }}>
+};
+function ResultsBody() {
+  useStore();
+  const rows = latestResults();
+  return html`<div class="sheet">${rows.length ? html`<ul class="res-list">${rows.map(r => html`<li onClick=${() => { closeModal(); location.hash = r.e ? '#/timeline/' + r.e.id : '#/lookup/' + encodeURIComponent(r.t.label); }}>
       <div class="res-top"><b>${r.t.label}</b><span>${fmtDate(r.g.date)}</span></div>
-      <small>${short(r.text, 120)}</small></li>`)}</ul>` : html`<p class="muted">אין עדיין תוצאות בדיקות</p>`}
-  </section>`;
+      <small>${short(r.text, 160)}</small></li>`)}</ul>` : html`<p class="muted">אין עדיין תוצאות בדיקות</p>`}
+    <div class="form-actions"><a class="btn" href="#/lookup" onClick=${closeModal}>בירור בדיקות ←</a></div></div>`;
 }
 
-// ---------- 5. עדכונים אחרונים ----------
-function Updates() {
-  const all = useRecentActivity(20).filter(a => a.table_name !== 'family_chat');
+function UpdatesBody() {
+  const all = useRecentActivity(30).filter(a => !['family_chat', 'med_shopping'].includes(a.table_name));
   const [more, setMore] = useState(false);
   const list = more ? all : all.slice(0, 3);
-  return html`<section class="hb hb-card c-yellow">
-    <div class="hb-head"><span class="hb-icon">🔔</span><h2>עדכונים אחרונים</h2><a class="hb-more" href="#/history">היסטוריה ←</a></div>
-    ${all.length ? html`<ul class="upd-list">${list.map(a => html`<li><b>${describeAudit(a)}</b><small>${store.userName(a.actor) || 'העוזר הממוחשב'} · ${fmtDateTime(a.at)}</small></li>`)}</ul>
+  return html`<div class="sheet">${all.length ? html`<ul class="upd-list">${list.map(a => html`<li><b>${describeAudit(a)}</b><small>${store.userName(a.actor) || 'העוזר הממוחשב'} · ${fmtDateTime(a.at)}</small></li>`)}</ul>
       ${all.length > 3 && html`<button class="btn small" onClick=${() => setMore(!more)}>${more ? 'הצג פחות' : `הצג עוד (${all.length - 3})`}</button>`}`
     : html`<p class="muted">אין עדכונים להצגה</p>`}
-  </section>`;
+    <div class="form-actions"><a class="btn" href="#/history" onClick=${closeModal}>כל ההיסטוריה ←</a></div></div>`;
 }
+
+const Tile = ({ icon: ic, title, sub, color, onClick, href, badge, i }) => {
+  const inner = html`<span class="tile-ic">${ic}</span><b>${title}</b><small>${sub}</small>${badge ? html`<i class="tile-badge">${badge}</i>` : ''}`;
+  return href ? html`<a class=${'tile ' + color} style=${'--i:' + i} href=${href}>${inner}</a>`
+    : html`<button type="button" class=${'tile ' + color} style=${'--i:' + i} onClick=${onClick}>${inner}</button>`;
+};
 
 export function Home() {
   const s = useStore();
+  const shop = useShopping();
   const pending = ['events', 'treatment_cycles', 'medications'].reduce((n, t) => n + s.rows(t).filter(r => r.verification && r.verification !== 'verified').length, 0);
   const full = s.can('read');
+  const nowN = medsNow().length;
+  const need = shop.filter(r => r.status === 'needed');
+  const res = full ? latestResults() : [];
+  const upd = useRecentActivity(1);
   return html`<div class="home">
     <header class="hero">
       <div class="hero-brand"><span class="hero-photo"><img src="images/aba.jpg" alt="אבא" width="96" height="96" /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p>התיק הרפואי המלא של אבא במקום אחד</p></div></div>
@@ -135,9 +160,14 @@ export function Home() {
     </header>
     <${NextAppointment} />
     <${NextTask} />
-    ${full && html`<${Meds} />`}
-    ${full && html`<${Results} />`}
-    ${full && html`<${Updates} />`}
-    <a class="hb hb-details" href="#/details"><span>📋</span><b>פרטים כלליים</b><small>אבחנה, טיפולים, רופאים, היסטוריה ומרשמים</small><i>←</i></a>
+    <nav class="tiles" aria-label="נושאים">
+      ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}
+      <${Tile} i=${1} icon="🛒" title="רשימת קניות" color="t-green" sub=${need.length ? `${need.length} תרופות נגמרו` : 'הכול במלאי'} badge=${need.length || 0}
+        onClick=${() => openModal('🛒 רשימת קניות – תרופות שנגמרו', html`<${ShoppingList} />`, { wide: true })} />
+      ${full && html`<${Tile} i=${2} icon="🧪" title="בדיקות" color="t-purple" sub=${res[0] ? `${res[0].t.label} · ${fmtDate(res[0].g.date)}` : 'תוצאות אחרונות'} onClick=${() => openModal('🧪 תוצאות בדיקות אחרונות', html`<${ResultsBody} />`, { wide: true })} />`}
+      ${full && html`<${Tile} i=${3} icon="🔔" title="עדכונים אחרונים" color="t-yellow" sub=${upd[0] ? fmtDateTime(upd[0].at) : 'מה חדש בתיק'} onClick=${() => openModal('🔔 עדכונים אחרונים', html`<${UpdatesBody} />`, { wide: true })} />`}
+      <${Tile} i=${4} icon="📋" title="פרטים כלליים" color="t-navy" sub="אבחנה, טיפולים, רופאים" href="#/details" />
+      <${Tile} i=${5} icon="💬" title="צ'אט משפחתי" color="t-pink" sub="לשאול ולעדכן את כולם" href="#/chat" />
+    </nav>
   </div>`;
 }

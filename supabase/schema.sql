@@ -472,3 +472,38 @@ alter table public.memory_views enable row level security;
 create policy views_insert_own on public.memory_views for insert to authenticated
   with check (email = public.my_email() and public.my_role() is not null);
 create policy views_owner_select on public.memory_views for select to authenticated using (public.is_owner());
+
+-- ---------- 12. med_shopping (רשימת קניות – תרופות שנגמרו) + chat_reactions (תגובות אימוג'י בצ'אט). טבלאות חדשות בלבד ----------
+create table public.med_shopping (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  created_by text not null default public.my_email(),
+  medication_id uuid references public.medications(id) on delete set null,
+  name text not null check (char_length(btrim(name)) between 1 and 200),
+  qty text,
+  note text,
+  status text not null default 'needed' check (status in ('needed', 'bought')),
+  bought_at timestamptz,
+  bought_by text,
+  deleted_at timestamptz
+);
+create index med_shopping_created_idx on public.med_shopping (created_at desc);
+alter table public.med_shopping enable row level security;
+create policy shop_select on public.med_shopping for select to authenticated using (public.my_role() is not null);
+create policy shop_insert on public.med_shopping for insert to authenticated with check (public.my_role() is not null and created_by = public.my_email());
+create policy shop_update on public.med_shopping for update to authenticated using (public.my_role() is not null) with check (public.my_role() is not null);
+create trigger audit after insert or update or delete on public.med_shopping for each row execute function public.audit_row();
+alter publication supabase_realtime add table public.med_shopping;
+create table public.chat_reactions (
+  message_id uuid not null references public.family_chat(id) on delete cascade,
+  email text not null default public.my_email(),
+  emoji text not null check (char_length(emoji) between 1 and 16),
+  created_at timestamptz not null default now(),
+  primary key (message_id, email)
+);
+alter table public.chat_reactions enable row level security;
+create policy creact_select on public.chat_reactions for select to authenticated using (public.my_role() is not null);
+create policy creact_insert on public.chat_reactions for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
+create policy creact_update on public.chat_reactions for update to authenticated using (email = public.my_email()) with check (email = public.my_email());
+create policy creact_delete on public.chat_reactions for delete to authenticated using (email = public.my_email());
+alter publication supabase_realtime add table public.chat_reactions;

@@ -1,7 +1,8 @@
 // צ'אט משפחתי: הודעות נשמרות במסד (family_chat), מתעדכנות בזמן אמת, ולכל משתמש נשמר מתי קרא לאחרונה (chat_reads).
 import { html, useState, useEffect, useRef, useStore, store, sb, fmtDate, fmtTime, todayISO, toast, errText } from '../lib.js';
 
-const chat = { msgs: [], lastRead: null, loaded: false, listeners: new Set(), ch: null };
+const chat = { msgs: [], reacts: [], lastRead: null, loaded: false, listeners: new Set(), ch: null };
+export const CHAT_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const emit = () => chat.listeners.forEach(f => f());
 export const _chatDebug = { chat, emit }; // לבדיקות בדף הבדיקה בלבד
 const upsert = m => { const i = chat.msgs.findIndex(x => x.id === m.id); if (i >= 0) chat.msgs[i] = m; else chat.msgs.push(m); chat.msgs.sort((a, b) => a.created_at.localeCompare(b.created_at)); };
@@ -9,10 +10,12 @@ const upsert = m => { const i = chat.msgs.findIndex(x => x.id === m.id); if (i >
 export async function startChat() {
   if (!store.me || chat.loaded) return;
   chat.loaded = true;
-  const [{ data: msgs }, { data: reads }] = await Promise.all([
+  const [{ data: msgs }, { data: reads }, { data: reacts }] = await Promise.all([
     sb.from('family_chat').select('*').is('deleted_at', null).order('created_at', { ascending: false }).limit(400),
     sb.from('chat_reads').select('*').maybeSingle(),
+    sb.from('chat_reactions').select('*'),
   ]);
+  chat.reacts = reacts || [];
   chat.msgs = (msgs || []).reverse();
   chat.lastRead = reads ? reads.last_read_at : null;
   emit();
@@ -22,7 +25,26 @@ export async function startChat() {
       else if (p.new.deleted_at) chat.msgs = chat.msgs.filter(m => m.id !== p.new.id);
       else upsert(p.new);
       emit();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reactions' }, p => {
+      const old = p.eventType === 'DELETE' ? p.old : p.new;
+      chat.reacts = chat.reacts.filter(r => !(r.message_id === old.message_id && r.email === old.email));
+      if (p.eventType !== 'DELETE') chat.reacts.push(p.new);
+      emit();
     }).subscribe();
+}
+// תגובת אימוג'י (כמו בווטסאפ): לכל אדם תגובה אחת להודעה; לחיצה על אותו אימוג'י מבטלת
+async function react(m, emoji) {
+  const me = store.me.email;
+  const cur = chat.reacts.find(r => r.message_id === m.id && r.email === me);
+  const prev = chat.reacts;
+  chat.reacts = chat.reacts.filter(r => r !== cur);
+  if (!cur || cur.emoji !== emoji) chat.reacts = [...chat.reacts, { message_id: m.id, email: me, emoji, created_at: new Date().toISOString() }];
+  emit();
+  const { error } = cur && cur.emoji === emoji
+    ? await sb.from('chat_reactions').delete().match({ message_id: m.id, email: me })
+    : await sb.from('chat_reactions').upsert({ message_id: m.id, email: me, emoji });
+  if (error) { chat.reacts = prev; emit(); toast(errText(error), 'err'); }
 }
 export async function markRead() {
   const at = new Date().toISOString();
@@ -51,6 +73,10 @@ export function Chat() {
   const [text, setText] = useState('');
   const [reply, setReply] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [picker, setPicker] = useState(null);
+  const hold = useRef(null);
+  const startHold = m => { clearTimeout(hold.current); hold.current = setTimeout(() => setPicker(m.id), 450); };
+  const endHold = () => clearTimeout(hold.current);
   const listRef = useRef(); const inputRef = useRef(); const sending = useRef(false);
   const firstUnread = useRef(c.lastRead);
   useEffect(() => { startChat(); }, []);
@@ -87,14 +113,24 @@ export function Chat() {
         const showNew = !markShown && mark && m.created_at > mark && m.email !== store.me.email ? (markShown = true) : false;
         const mine = m.email === store.me.email;
         const q = m.reply_to && byId(m.reply_to);
+        const rs = c.reacts.filter(r => r.message_id === m.id);
+        const myR = rs.find(r => r.email === store.me.email);
+        const groups = CHAT_EMOJIS.concat(rs.map(r => r.emoji).filter(e => !CHAT_EMOJIS.includes(e))).map(em => [em, rs.filter(r => r.emoji === em)]).filter(g => g[1].length);
         return html`${sep}${showNew && html`<div class="chat-new"><span>הודעות חדשות</span></div>`}
-          <div class=${'msg ' + (mine ? 'mine' : '')}>
+          <div class=${'msg ' + (mine ? 'mine' : '') + (picker === m.id ? ' picking' : '')} onContextMenu=${e => { e.preventDefault(); setPicker(m.id); }}
+            onTouchStart=${() => startHold(m)} onTouchEnd=${endHold} onTouchMove=${endHold}>
             ${!mine && html`<b class="msg-name">${nameOf(m.email)}</b>`}
             ${q && html`<div class="msg-quote"><b>${nameOf(q.email)}:</b> ${q.body.slice(0, 120)}</div>`}
             <div class="msg-body pre">${m.body}</div>
             <div class="msg-meta"><span>${fmtTime(m.created_at)}</span>
               <button class="msg-act" onClick=${() => { setReply(m); inputRef.current && inputRef.current.focus(); }}>↩ תשובה</button>
+              <button class="msg-act" aria-label="תגובה באימוג'י" onClick=${() => setPicker(picker === m.id ? null : m.id)}>😊+</button>
               ${mine && html`<button class="msg-act" onClick=${() => remove(m)}>מחיקה</button>`}</div>
+            ${picker === m.id && html`<div class="emoji-pick" role="menu">${CHAT_EMOJIS.map(em => html`<button type="button" role="menuitem" class=${myR && myR.emoji === em ? 'on' : ''} onClick=${() => { react(m, em); setPicker(null); }}>${em}</button>`)}
+              <button type="button" class="x" aria-label="סגירה" onClick=${() => setPicker(null)}>✕</button></div>`}
+            ${rs.length > 0 && html`<div class="msg-reacts">${groups.map(([em, list]) => html`<button type="button" class=${'react-chip' + (list.some(r => r.email === store.me.email) ? ' on' : '')}
+              title=${list.map(r => nameOf(r.email)).join(', ')} onClick=${() => react(m, em)}>${em}${list.length > 1 ? html` <span>${list.length}</span>` : ''}</button>`)}
+              <small class="react-names">${rs.map(r => nameOf(r.email).replace(/^🤖 /, '')).join(', ')}</small></div>`}
           </div>`;
       })}
     </div>
