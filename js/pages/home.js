@@ -26,17 +26,17 @@ function NextAppointment() {
   const doc = store.get('documents', t.source_document_id);
   const prep = [...lines(t.prep_instructions), ...lines(t.bring_documents).map(x => 'להביא: ' + x)];
   return html`<section class="hb hb-appt">
-    <div class="hb-label">📅 התור הבא <span class="hb-when">${inDays(d)}</span></div>
+    <div class="hb-label">📅 התור הבא <span class="hb-when">${inDays(d)}</span>
+      <span class="hb-label-links"><button class="hb-link" onClick=${() => editRecord('tasks', t)}>פרטי התור</button> · <a class="hb-link" href="#/calendar">כל התורים</a></span></div>
     <div class="appt-date"><b>${dayName(d)}, ${fmtDate(d)}</b>${!t.all_day && html`<span class="appt-time">🕘 ${fmtTime(t.start_at)}</span>`}</div>
     <h2 class="appt-title">${icon(TASK_KINDS, t.kind)} ${t.title}</h2>
     ${(t.doctor_id || t.location || t.institution_id) && html`<p class="appt-where">${t.doctor_id ? '👨‍⚕️ ' + refLabel('doctors', t.doctor_id) : ''}${t.doctor_id && (t.location || t.institution_id) ? ' · ' : ''}${t.location || t.institution_id ? '📍 ' + (t.location || refLabel('institutions', t.institution_id)) : ''}</p>`}
-    ${prep.length > 0 && html`<div class="appt-prep"><b>מה צריך להכין:</b><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></div>`}
+    ${prep.length > 0 && html`<details class="appt-req appt-prep"><summary>📝 מה צריך להכין (${prep.length})</summary><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></details>`}
     ${t.doctor_request && html`<details class="appt-req"><summary>🩺 מה הרופא ביקש</summary><p class="pre">${t.doctor_request}</p>${doc && html`<${DocChip} d=${doc} small />`}</details>`}
     <div class=${'appt-escort ' + (t.escort ? '' : 'none')}>
       ${t.escort ? html`<span>🤝 מלווה את אבא: <b>${personName(t.escort)}</b></span>` : html`<span>🤝 עדיין לא נקבע מי מלווה</span>`}
       <button class="hb-btn light" onClick=${() => pickEscort(t)}>${t.escort ? 'שינוי' : 'מי ילווה?'}</button>
     </div>
-    <div class="hb-actions"><button class="hb-link" onClick=${() => editRecord('tasks', t)}>כל פרטי התור</button><a class="hb-link" href="#/calendar">כל התורים ←</a></div>
   </section>`;
 }
 
@@ -63,17 +63,15 @@ function NextTask() {
   const d = t && taskDate(t);
   const late = d && d < todayISO();
   return html`<section class="hb hb-card hb-task c-green">
-    <div class="hb-head"><span class="hb-icon">✅</span><h2>המשימה הבאה</h2></div>
+    <div class="hb-head"><span class="hb-icon">✅</span><h2>המשימה הבאה</h2>
+      <span class="hb-head-acts">${t && store.can('write') && html`<button class="btn small" disabled=${busy} onClick=${done}>✓ בוצע</button>`}
+      <a class="btn small primary" href="#/calendar/tasks">כל המשימות${all.length ? ` (${all.length})` : ''}</a></span></div>
     ${t ? html`<div class="task-big" onClick=${() => editRecord('tasks', t)}>
         <b>${t.title}</b>
         <span class=${late ? 'danger-text' : 'muted'}>${d ? (late ? '⚠️ באיחור – היה צריך עד ' : 'עד ') + fmtDate(d) + ` (${inDays(d)})` : 'ללא תאריך יעד'}${t.responsible ? ' · אחראי: ' + store.userName(t.responsible) : ''}</span>
         ${t.doctor_request && html`<small class="muted">${short(t.doctor_request)}</small>`}
-      </div>
-      <div class="hb-actions">
-        ${store.can('write') && html`<button class="btn" disabled=${busy} onClick=${done}>✓ בוצע</button>`}
-        <a class="btn primary" href="#/calendar/tasks">כל המשימות (${all.length})</a>
       </div>`
-    : html`<p class="muted">אין משימות פתוחות 🎉</p><a class="btn" href="#/calendar/tasks">כל המשימות</a>`}
+    : html`<p class="muted">אין משימות פתוחות 🎉</p>`}
   </section>`;
 }
 
@@ -154,18 +152,16 @@ export function Home() {
   const upd = useRecentActivity(1);
   return html`<div class="home">
     <header class="hero">
-      <div class="hero-brand"><span class="hero-photo"><img src="images/aba.jpg" alt="אבא" width="96" height="96" /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p>התיק הרפואי המלא של אבא במקום אחד</p></div></div>
-      <p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-      ${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} פריטים ממתינים לאישור</a>`}
+      <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        ${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}</div></div>
     </header>
-    <${NextAppointment} />
-    <${NextTask} />
+    <div class="home-cards"><${NextAppointment} /><${NextTask} /></div>
     <nav class="tiles" aria-label="נושאים">
       ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}
       <${Tile} i=${1} icon="🛒" title="רשימת קניות" color="t-green" sub=${need.length ? `${need.length} תרופות נגמרו` : 'הכול במלאי'} badge=${need.length || 0}
         onClick=${() => openModal('🛒 רשימת קניות – תרופות שנגמרו', html`<${ShoppingList} />`, { wide: true })} />
       ${full && html`<${Tile} i=${2} icon="🧪" title="בדיקות" color="t-purple" sub=${res[0] ? `${res[0].t.label} · ${fmtDate(res[0].g.date)}` : 'תוצאות אחרונות'} onClick=${() => openModal('🧪 תוצאות בדיקות אחרונות', html`<${ResultsBody} />`, { wide: true })} />`}
-      ${full && html`<${Tile} i=${3} icon="🔔" title="עדכונים אחרונים" color="t-yellow" sub=${upd[0] ? fmtDateTime(upd[0].at) : 'מה חדש בתיק'} onClick=${() => openModal('🔔 עדכונים אחרונים', html`<${UpdatesBody} />`, { wide: true })} />`}
+      ${full && html`<${Tile} i=${3} icon="🔔" title="עדכונים" color="t-yellow" sub=${upd[0] ? fmtDateTime(upd[0].at) : 'מה חדש בתיק'} onClick=${() => openModal('🔔 עדכונים אחרונים', html`<${UpdatesBody} />`, { wide: true })} />`}
       <${Tile} i=${4} icon="📋" title="פרטים כלליים" color="t-navy" sub="אבחנה, טיפולים, רופאים" href="#/details" />
       <${Tile} i=${5} icon="💬" title="צ'אט משפחתי" color="t-pink" sub="לשאול ולעדכן את כולם" href="#/chat" />
     </nav>
