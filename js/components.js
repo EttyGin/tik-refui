@@ -123,7 +123,9 @@ export function RecordForm({ table, row, defaults = {}, onSaved, extra, hide = [
     if (missing.length) { toast('חסר: ' + missing.map(f => f.label).join(', '), 'err'); return; }
     setBusy(true);
     try {
-      const saved = await store.save(table, v, row);
+      // שדה כן/לא שלא סומן נשמר כ'לא' (המסד לא מקבל ערך ריק בשדות כאלה)
+      const data = { ...v }; def.fields.forEach(f => { if (f.type === 'bool' && data[f.k] == null) data[f.k] = false; });
+      const saved = await store.save(table, data, row);
       localStorage.removeItem(draftKey);
       toast(row ? 'השינויים נשמרו' : 'נשמר בהצלחה');
       closeModal();
