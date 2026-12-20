@@ -54,8 +54,9 @@ export function openRecommendations() {
     .filter(e => !tasks.some(t => t.related_event_id === e.id && t.status === 'done'))
     .sort((a, b) => a.followup_due.localeCompare(b.followup_due));
 }
-// עבר חודש מבדיקות הדם האחרונות ואין בדיקה עתידית ביומן? (הצעה של יוכבד, 20/12/2026)
-// מחזיר { last, since } כשצריך לקבוע שוב, אחרת null. "התחייבות"/"הפניה" אינן בדיקה שבוצעה.
+// בדיקות דם פעם בחודש: שבוע לפני שעובר חודש מהבדיקה האחרונה מזכירים לקבוע, אם אין בדיקה עתידית ביומן.
+// (הצעה של יוכבד, 20/12/2026; ההקדמה בשבוע – יחזקאל)
+// מחזיר { last, target, passed } – target הוא היום שבו מלא חודש – או null כשאין צורך בתזכורת. "התחייבות"/"הפניה" אינן בדיקה שבוצעה.
 export function bloodTestDue(today = todayISO()) {
   const isTest = s => /בדיקות? דם|ספירת דם/.test(s || '') && !/התחייבות|הפניה/.test(s || '');
   const dates = [
@@ -67,10 +68,11 @@ export function bloodTestDue(today = todayISO()) {
   const d = parseDate(last), day = d.getDate();
   const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
   next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
-  const since = toISODate(next);
-  if (today < since) return null;
+  const target = toISODate(next);
+  const remindFrom = new Date(next); remindFrom.setDate(remindFrom.getDate() - 7);
+  if (today < toISODate(remindFrom)) return null;
   const planned = store.rows('tasks').some(t => t.kind === 'blood_test' && OPEN_STATUSES.includes(t.status) && taskDate(t) >= today);
-  return planned ? null : { last, since };
+  return planned ? null : { last, target, passed: today >= target };
 }
 export function lastEventOfTypes(types) {
   return store.rows('events').filter(e => types.includes(e.event_type))

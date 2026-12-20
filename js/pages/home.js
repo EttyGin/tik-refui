@@ -156,8 +156,8 @@ export function Home() {
       <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         ${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}</div></div>
     </header>
-    ${blood && html`<div class="blood-due" role="status"><span>🩸 <b>עבר חודש מבדיקות הדם האחרונות</b> (${fmtDate(blood.last)})</span>
-      ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test' } })}>לקבוע שוב</button>`}</div>`}
+    ${blood && html`<div class=${'blood-due' + (blood.passed ? '' : ' soon')} role="status"><span>🩸 <b>${blood.passed ? 'עבר חודש מבדיקות הדם האחרונות' : `לקבוע בדיקות דם ל־${fmtDate(blood.target)}`}</b> (${blood.passed ? '' : 'הקודמת: '}${fmtDate(blood.last)})</span>
+      ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test', due_date: blood.passed ? null : blood.target } })}>לקבוע</button>`}</div>`}
     <div class="home-cards"><${NextAppointment} /><${NextTask} /></div>
     <nav class="tiles" aria-label="נושאים">
       ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}

@@ -84,10 +84,13 @@ render(html`<${Shell} /><${ModalHost} /><${Toasts} />`, document.getElementById(
 const st = treatmentStats();
 const bl = bloodTestDue();
 const future = put('tasks', { title: 'בדיקות דם', kind: 'blood_test', status: 'scheduled', start_at: iso(3) });
+const addD = (s, n) => { const [y, m, q] = s.split('-').map(Number); return toISODate(new Date(y, m - 1, q + n)); };
 const blPlanned = bloodTestDue(); store.t.tasks.delete(future.id);
 window.__checks = {
   'תזכורת בדיקות דם אחרי חודש (התחייבות לא נספרת)': !!bl && bl.last === d(-40),
-  'אין תזכורת לפני שעבר חודש': bloodTestDue(d(-15)) === null,
+  'אין תזכורת 8 ימים לפני שמלא חודש': bloodTestDue(addD(bl.target, -8)) === null,
+  'יש תזכורת מוקדמת שבוע לפני': (x => !!x && !x.passed)(bloodTestDue(addD(bl.target, -7))),
+  'ביום שמלא חודש – עבר חודש': bloodTestDue(bl.target).passed === true,
   'אין תזכורת כשיש בדיקה עתידית ביומן': blPlanned === null,
   'מחזורים שניתנו = 3 (1,2,4; 3 נדחה, 5 מתוכנן)': st.given.length === 3,
   'מחזורים לא מאומתים = 1': st.unverified.length === 1,

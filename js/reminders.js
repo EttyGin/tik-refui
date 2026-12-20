@@ -19,7 +19,7 @@ function due() {
     if (e.followup_due < today) out.push({ key: `rec:${e.id}:${today}`, title: 'המלצה רפואית שעדיין לא בוצעה', body: (e.recommendations || e.tests_required || '').slice(0, 120), url: '#/timeline/' + e.id });
   }
   const blood = store.can('read') && bloodTestDue(today);
-  if (blood) out.push({ key: `blood:${blood.last}:${today}`, title: 'עבר חודש מבדיקות הדם האחרונות – כדאי לקבוע שוב', body: 'הבדיקה האחרונה: ' + fmtDate(blood.last), url: '#/dashboard' });
+  if (blood) out.push({ key: `blood:${blood.last}:${today}`, title: blood.passed ? 'עבר חודש מבדיקות הדם האחרונות – צריך לקבוע שוב' : `לקבוע בדיקות דם ל־${fmtDate(blood.target)}`, body: (blood.passed ? '' : 'אז ימלא חודש מהבדיקה האחרונה. ') + 'הבדיקה האחרונה: ' + fmtDate(blood.last), url: '#/dashboard' });
   const unscheduled = store.rows('tasks').filter(t => t.kind === 'schedule' && t.status === 'pending' && t.responsible === store.me.email);
   if (unscheduled.length) out.push({ key: `sched:${today}`, title: `${unscheduled.length} בדיקות/תורים שצריך לקבוע`, body: unscheduled.map(t => t.title).join(' · ').slice(0, 150), url: '#/calendar/tasks' });
   return out;
