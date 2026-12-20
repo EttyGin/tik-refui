@@ -726,3 +726,11 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
   .home .tile-ic { font-size: 2.5rem; } .home .tile b { font-size: 1.12rem; } .home .tile small { font-size: .84rem; }
   .hero-photo img, .hero-photo.no-img { width: 86px; height: 86px; } .hero h1 { font-size: 2.1rem; }
 }
+
+/* תזכורת: עבר חודש מבדיקות הדם */
+.blood-due { display: flex; align-items: center; justify-content: space-between; gap: .6rem; background: #fdecec; border: 1px solid #f3bcbc; color: #7d1f1f; border-radius: 14px; padding: .45rem .8rem; font-size: .95rem; line-height: 1.3; }
+.blood-due .btn { white-space: nowrap; flex: none; }
+/* מניעת גלישה לרוחב בטלפון צר */
+.home, .home-cards { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .home-cards { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+@media (max-width: 400px) { .home .hb-task .hb-icon { display: none; } .home .hb-task .hb-head { gap: .4rem; } }

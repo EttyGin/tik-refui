@@ -30,7 +30,7 @@ import { html, render, store, todayISO, toISODate } from '../js/lib.js';
 import { ModalHost } from '../js/components.js';
 import { Toasts } from '../js/lib.js';
 import { Shell, NAV } from '../js/app.js';
-import { treatmentStats } from '../js/derive.js';
+import { treatmentStats, bloodTestDue } from '../js/derive.js';
 
 const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return toISODate(x); };
 const iso = (n, h = 10) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
@@ -50,6 +50,8 @@ put('patient_profile', { full_name: 'מטופל לדוגמה', diagnosis: 'אב�
 const e1 = put('events', { event_date: d(-200), event_type: 'diagnosis', title: 'גילוי (דוגמה)', source_type: 'document', verification: 'verified' });
 const e2 = put('events', { event_date: d(-20), event_type: 'oncologist', title: 'ביקור (דוגמה)', doctor_id: onc.id, institution_id: inst.id, summary: 'סיכום לדוגמה', recommendations: 'לבצע בדיקה לדוגמה', followup_due: d(-2), escorts: 'אח', source_type: 'family', verification: 'pending' });
 put('events', { event_date: d(-10), event_type: 'pet_ct', title: 'PET-CT (דוגמה)', conclusions: 'מסקנה לדוגמה', source_type: 'document', verification: 'verified' });
+put('events', { event_date: d(-40), event_type: 'blood_test', title: 'בדיקות דם (דוגמה)', source_type: 'document', verification: 'verified' });
+put('documents', { title: 'התחייבות לבדיקות דם (דוגמה)', doc_date: d(-5), category: 'בדיקות דם', storage_path: 'test/h.pdf', file_name: 'h.pdf', mime_type: 'application/pdf', size_bytes: 1000, sha256: 'y' });
 const line = put('treatment_lines', { name: 'קו טיפול לדוגמה', treatment_type: 'כימותרפיה', status: 'active', start_date: d(-180), doctor_id: onc.id });
 const cyc = [];
 for (let i = 1; i <= 5; i++) cyc.push(put('treatment_cycles', { line_id: line.id, cycle_number: i, status: i === 3 ? 'postponed' : i === 5 ? 'planned' : 'given', planned_date: i === 5 ? d(7) : d(-180 + i * 21), actual_date: i <= 4 && i !== 3 ? d(-180 + i * 21) : null, postpone_reason: i === 3 ? 'ערכי דם (דוגמה)' : null, verification: i === 4 ? 'pending' : 'verified', source_type: 'document' }));
@@ -80,7 +82,13 @@ render(html`<${Shell} /><${ModalHost} /><${Toasts} />`, document.getElementById(
 
 // בדיקות אוטומטיות
 const st = treatmentStats();
+const bl = bloodTestDue();
+const future = put('tasks', { title: 'בדיקות דם', kind: 'blood_test', status: 'scheduled', start_at: iso(3) });
+const blPlanned = bloodTestDue(); store.t.tasks.delete(future.id);
 window.__checks = {
+  'תזכורת בדיקות דם אחרי חודש (התחייבות לא נספרת)': !!bl && bl.last === d(-40),
+  'אין תזכורת לפני שעבר חודש': bloodTestDue(d(-15)) === null,
+  'אין תזכורת כשיש בדיקה עתידית ביומן': blPlanned === null,
   'מחזורים שניתנו = 3 (1,2,4; 3 נדחה, 5 מתוכנן)': st.given.length === 3,
   'מחזורים לא מאומתים = 1': st.unverified.length === 1,
   'טיפול אחרון = מחזור 4': st.last && st.last.cycle_number === 4,

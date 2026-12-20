@@ -1,5 +1,5 @@
 // חישובים שנגזרים מהנתונים — ספירת טיפולים, הפעילות הבאה, משימות פתוחות וכו'.
-import { store, todayISO, taskDate, parseDate } from './lib.js';
+import { store, todayISO, toISODate, taskDate, parseDate } from './lib.js';
 
 export const cycleDate = c => c.actual_date || c.planned_date || null;
 
@@ -53,6 +53,24 @@ export function openRecommendations() {
     .filter(e => (e.recommendations || e.tests_required || e.treatments_recommended) && e.followup_due)
     .filter(e => !tasks.some(t => t.related_event_id === e.id && t.status === 'done'))
     .sort((a, b) => a.followup_due.localeCompare(b.followup_due));
+}
+// עבר חודש מבדיקות הדם האחרונות ואין בדיקה עתידית ביומן? (הצעה של יוכבד, 20/12/2026)
+// מחזיר { last, since } כשצריך לקבוע שוב, אחרת null. "התחייבות"/"הפניה" אינן בדיקה שבוצעה.
+export function bloodTestDue(today = todayISO()) {
+  const isTest = s => /בדיקות? דם|ספירת דם/.test(s || '') && !/התחייבות|הפניה/.test(s || '');
+  const dates = [
+    ...store.rows('events').filter(e => e.event_type === 'blood_test').map(e => e.event_date),
+    ...store.rows('documents').filter(d => isTest(d.title)).map(d => d.doc_date),
+  ].filter(d => d && d <= today).sort();
+  const last = dates[dates.length - 1];
+  if (!last) return null;
+  const d = parseDate(last), day = d.getDate();
+  const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
+  const since = toISODate(next);
+  if (today < since) return null;
+  const planned = store.rows('tasks').some(t => t.kind === 'blood_test' && OPEN_STATUSES.includes(t.status) && taskDate(t) >= today);
+  return planned ? null : { last, since };
 }
 export function lastEventOfTypes(types) {
   return store.rows('events').filter(e => types.includes(e.event_type))

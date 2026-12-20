@@ -1,7 +1,7 @@
 // תזכורות בזמן שהאפליקציה פתוחה (במחשב או בטלפון).
 // התראות גם כשהאפליקציה סגורה דורשות שרת התראות — יתווסף בשלב הבא.
-import { store, toast, todayISO, taskDate, daysBetween, taskWhen } from './lib.js';
-import { OPEN_STATUSES, openRecommendations } from './derive.js';
+import { store, toast, todayISO, taskDate, daysBetween, taskWhen, fmtDate } from './lib.js';
+import { OPEN_STATUSES, openRecommendations, bloodTestDue } from './derive.js';
 
 function due() {
   const today = todayISO();
@@ -18,6 +18,8 @@ function due() {
   for (const e of openRecommendations()) {
     if (e.followup_due < today) out.push({ key: `rec:${e.id}:${today}`, title: 'המלצה רפואית שעדיין לא בוצעה', body: (e.recommendations || e.tests_required || '').slice(0, 120), url: '#/timeline/' + e.id });
   }
+  const blood = store.can('read') && bloodTestDue(today);
+  if (blood) out.push({ key: `blood:${blood.last}:${today}`, title: 'עבר חודש מבדיקות הדם האחרונות – כדאי לקבוע שוב', body: 'הבדיקה האחרונה: ' + fmtDate(blood.last), url: '#/dashboard' });
   const unscheduled = store.rows('tasks').filter(t => t.kind === 'schedule' && t.status === 'pending' && t.responsible === store.me.email);
   if (unscheduled.length) out.push({ key: `sched:${today}`, title: `${unscheduled.length} בדיקות/תורים שצריך לקבוע`, body: unscheduled.map(t => t.title).join(' · ').slice(0, 150), url: '#/calendar/tasks' });
   return out;

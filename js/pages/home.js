@@ -2,7 +2,7 @@
 // 1. התור הבא + מי מלווה  2. המשימה הבאה  3. תרופות  4. תוצאות בדיקות אחרונות  5. עדכונים אחרונים
 // שאר המידע נמצא בתפריט הצד ובמסך "פרטים כלליים".
 import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, todayISO, daysBetween, taskDate, HEB_DAYS, toast, errText } from '../lib.js';
-import { upcomingTasks, OPEN_STATUSES } from '../derive.js';
+import { upcomingTasks, OPEN_STATUSES, bloodTestDue } from '../derive.js';
 import { TASK_KINDS, icon } from '../schema.js';
 import { refLabel, editRecord, personName, openModal, closeModal } from '../components.js';
 import { ShoppingList, useShopping, addToShopping } from '../shopping.js';
@@ -150,11 +150,14 @@ export function Home() {
   const need = shop.filter(r => r.status === 'needed');
   const res = full ? latestResults() : [];
   const upd = useRecentActivity(1);
+  const blood = full && bloodTestDue();
   return html`<div class="home">
     <header class="hero">
       <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         ${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}</div></div>
     </header>
+    ${blood && html`<div class="blood-due" role="status"><span>🩸 <b>עבר חודש מבדיקות הדם האחרונות</b> (${fmtDate(blood.last)})</span>
+      ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test' } })}>לקבוע שוב</button>`}</div>`}
     <div class="home-cards"><${NextAppointment} /><${NextTask} /></div>
     <nav class="tiles" aria-label="נושאים">
       ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}
