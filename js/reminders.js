@@ -1,13 +1,13 @@
 // תזכורות בזמן שהאפליקציה פתוחה (במחשב או בטלפון).
 // התראות גם כשהאפליקציה סגורה דורשות שרת התראות — יתווסף בשלב הבא.
 import { store, toast, todayISO, taskDate, daysBetween, taskWhen, fmtDate } from './lib.js';
-import { OPEN_STATUSES, openRecommendations, bloodTestDue } from './derive.js';
+import { OPEN_STATUSES, isNotice, openRecommendations, bloodTestDue } from './derive.js';
 
 function due() {
   const today = todayISO();
   const out = [];
   for (const t of store.rows('tasks')) {
-    if (!OPEN_STATUSES.includes(t.status)) continue;
+    if (!OPEN_STATUSES.includes(t.status) || isNotice(t)) continue;
     const d = taskDate(t); if (!d) continue;
     const left = daysBetween(today, d);
     const mineOrAll = !t.responsible || t.responsible === store.me.email || t.escort === store.me.email || (t.escort && t.escort === store.me.display_name);

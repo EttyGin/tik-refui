@@ -665,3 +665,13 @@ begin new.seen_at := now(); return new; end $$;
 revoke execute on function public.gallery_seen_touch() from public, anon, authenticated;
 create trigger touch before insert or update on public.gallery_seen for each row execute function public.gallery_seen_touch();
 alter publication supabase_realtime add table public.gallery_seen;
+
+-- ---------- 16. last_visits (v0.9.2): מועד הכניסה האחרונה בלבד של כל משתמש פעיל, גלוי לכל המשפחה.
+-- יומן הכניסות המלא (login_log: כל הכניסות והמכשירים) נשאר גלוי רק לבעל המערכת. ----------
+create or replace function public.last_visits() returns table(email text, last_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select a.email, greatest((select max(l.at) from login_log l where l.email = a.email), (select p.last_active_at from user_presence p where p.email = a.email))
+  from allowed_emails a where a.active and public.my_role() is not null
+$$;
+revoke execute on function public.last_visits() from public, anon;
+grant execute on function public.last_visits() to authenticated;

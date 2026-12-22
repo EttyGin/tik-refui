@@ -2,7 +2,7 @@ import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, taskWhe
 import { TASK_KINDS, TASK_STATUS, label, icon } from '../schema.js';
 import { PageHead, AddBtn, editRecord, Empty, Search, refLabel, showConflict, openModal, closeModal, personName, familyNames } from '../components.js';
 import { ConflictError } from '../lib.js';
-import { OPEN_STATUSES } from '../derive.js';
+import { OPEN_STATUSES, isNotice } from '../derive.js';
 import { DocChip } from './documents.js';
 
 // המסמכים שמהם נובעת המשימה: המסמך שסומן במפורש, ואם אין — המסמכים של האירוע שממנו היא נובעת
@@ -43,13 +43,13 @@ function EscortForm({ t }) {
 export const pickEscort = t => openModal('🤝 מי ילווה את אבא?', html`<${EscortForm} t=${t} />`);
 
 function TaskCard({ t, showDate = true }) {
-  const late = OPEN_STATUSES.includes(t.status) && taskDate(t) && taskDate(t) < todayISO();
+  const late = OPEN_STATUSES.includes(t.status) && !isNotice(t) && taskDate(t) && taskDate(t) < todayISO();
   const docs = taskDocs(t);
   return html`<li class=${'task st-' + t.status + (late ? ' late' : '')}>
     <span class="ri-icon">${icon(TASK_KINDS, t.kind)}</span>
     <div class="ri-main" onClick=${() => editRecord('tasks', t)}>
       <b>${t.title}</b>
-      <small>${[showDate && (t.start_at ? taskWhen(t) : t.due_date ? 'יעד: ' + fmtDate(t.due_date) : 'ללא מועד'), !showDate && t.start_at && (t.all_day ? 'שעה לא ידועה' : fmtTime(t.start_at)), label(TASK_KINDS, t.kind), t.location, refLabel('doctors', t.doctor_id) || refLabel('institutions', t.institution_id)].filter(Boolean).join(' · ')}</small>
+      <small>${[showDate && (t.start_at ? taskWhen(t) : t.due_date ? (isNotice(t) ? 'בתוקף עד ' : 'יעד: ') + fmtDate(t.due_date) : 'ללא מועד'), !showDate && t.start_at && (t.all_day ? 'שעה לא ידועה' : fmtTime(t.start_at)), label(TASK_KINDS, t.kind), t.location, refLabel('doctors', t.doctor_id) || refLabel('institutions', t.institution_id)].filter(Boolean).join(' · ')}</small>
       ${NEEDS_ESCORT.includes(t.kind) && html`<div class=${'escort-line' + (t.escort ? '' : ' empty')}>🤝 מלווה: ${t.escort ? html`<b>${personName(t.escort)}</b>` : html`<span>עדיין לא נקבע</span>`}
         ${store.can('write') && t.status !== 'done' && t.status !== 'cancelled' && html`<button type="button" class="link small" onClick=${e => { e.stopPropagation(); pickEscort(t); }}>${t.escort ? 'שינוי' : 'מי ילווה? לחצו לבחירה'}</button>`}</div>`}
       <small>${t.responsible && html`<span class="who">👤 אחראי: ${store.userName(t.responsible)}</span>`} ${t.escort && !NEEDS_ESCORT.includes(t.kind) && html`<span class="who">🤝 מלווה: ${personName(t.escort)}</span>`}
@@ -92,16 +92,18 @@ export function Calendar({ route }) {
 
   let body;
   if (view === 'agenda') {
-    const upcoming = all.filter(t => taskDate(t) && taskDate(t) >= today && (showDone || OPEN_STATUSES.includes(t.status))).sort((a, b) => taskDate(a).localeCompare(taskDate(b)) || (a.start_at || '').localeCompare(b.start_at || ''));
+    const upcoming = all.filter(t => !isNotice(t) && taskDate(t) && taskDate(t) >= today && (showDone || OPEN_STATUSES.includes(t.status))).sort((a, b) => taskDate(a).localeCompare(taskDate(b)) || (a.start_at || '').localeCompare(b.start_at || ''));
     const byDay = {}; upcoming.forEach(t => (byDay[taskDate(t)] = byDay[taskDate(t)] || []).push(t));
     body = Object.keys(byDay).length ? Object.entries(byDay).map(([d, list]) => html`<section class="day-group"><h3 class=${d === today ? 'today' : ''}>${d === today ? 'היום · ' : ''}יום ${HEB_DAYS[parseDate(d).getDay()]}, ${fmtDate(d)}</h3><ul class="tasks">${list.map(t => html`<${TaskCard} t=${t} showDate=${false} />`)}</ul></section>`)
       : html`<${Empty}>אין פעילויות מתוכננות מהיום והלאה</${Empty}>`;
   } else if (view === 'tasks') {
-    const open = all.filter(t => showDone || OPEN_STATUSES.includes(t.status));
+    const shown = all.filter(t => showDone || OPEN_STATUSES.includes(t.status));
+    const open = shown.filter(t => !isNotice(t)), notices = shown.filter(isNotice);
     const late = open.filter(t => OPEN_STATUSES.includes(t.status) && taskDate(t) && taskDate(t) < today);
     const noDate = open.filter(t => !t.start_at && !late.includes(t));
     const sched = open.filter(t => t.start_at && !late.includes(t)).sort((a, b) => a.start_at.localeCompare(b.start_at));
     body = html`
+      ${notices.length > 0 && html`<h3 class="sub">⚠️ מידע חשוב (${notices.length})</h3><ul class="tasks">${notices.map(t => html`<${TaskCard} t=${t} />`)}</ul>`}
       ${late.length > 0 && html`<h3 class="sub danger-text">באיחור / עבר המועד (${late.length})</h3><ul class="tasks">${late.map(t => html`<${TaskCard} t=${t} />`)}</ul>`}
       <h3 class="sub">צריך לקבוע / לבצע — עדיין בלי מועד (${noDate.length})</h3>${noDate.length ? html`<ul class="tasks">${noDate.map(t => html`<${TaskCard} t=${t} />`)}</ul>` : html`<p class="muted">אין</p>`}
       <h3 class="sub">מתוזמנות (${sched.length})</h3>${sched.length ? html`<ul class="tasks">${sched.map(t => html`<${TaskCard} t=${t} />`)}</ul>` : html`<p class="muted">אין</p>`}`;

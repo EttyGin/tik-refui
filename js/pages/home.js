@@ -2,7 +2,7 @@
 // 1. התור הבא + מי מלווה  2. המשימה הבאה  3. תרופות  4. תוצאות בדיקות אחרונות  5. עדכונים אחרונים
 // שאר המידע נמצא בתפריט הצד ובמסך "פרטים כלליים".
 import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, todayISO, daysBetween, taskDate, HEB_DAYS, toast, errText } from '../lib.js';
-import { upcomingTasks, OPEN_STATUSES, bloodTestDue } from '../derive.js';
+import { upcomingTasks, OPEN_STATUSES, bloodTestDue, isNotice, activeNotices } from '../derive.js';
 import { TASK_KINDS, icon } from '../schema.js';
 import { refLabel, editRecord, personName, openModal, closeModal } from '../components.js';
 import { ShoppingList, useShopping, addToShopping } from '../shopping.js';
@@ -10,6 +10,7 @@ import { DocChip } from './documents.js';
 import { pickEscort } from './calendar.js';
 import { useRecentActivity, describeAudit } from './dashboard.js';
 import { TESTS, testHistory } from './lookup.js';
+import { HonorQuote, MissingVisitors } from '../family-corner.js';
 import { PinnedNotes, PinAdd } from '../notes.js';
 import { Gallery, galleryPhotos, useNewPhotos } from '../gallery.js';
 
@@ -21,7 +22,7 @@ const lines = s => (s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
 
 // ---------- 1. התור הבא ----------
 function NextAppointment() {
-  const t = upcomingTasks(APPT_KINDS)[0];
+  const [t, ...more] = upcomingTasks(APPT_KINDS).slice(0, 3); // התור הקרוב במלואו, ואחריו עוד שניים בשורה קצרה
   if (!t) return html`<section class="hb hb-appt empty-appt"><div class="hb-label">📅 התור הבא</div>
     <p class="hb-big">אין תור קרוב ביומן</p><a class="hb-btn" href="#/calendar">ליומן ←</a></section>`;
   const d = taskDate(t);
@@ -39,13 +40,17 @@ function NextAppointment() {
       ${t.escort ? html`<span>🤝 מלווה את אבא: <b>${personName(t.escort)}</b></span>` : html`<span>🤝 עדיין לא נקבע מי מלווה</span>`}
       <button class="hb-btn light" onClick=${() => pickEscort(t)}>${t.escort ? 'שינוי' : 'מי ילווה?'}</button>
     </div>
+    ${more.length > 0 && html`<ul class="appt-more">${more.map(x => html`<li key=${x.id}>
+      <button type="button" class="am-main" onClick=${() => editRecord('tasks', x)}><b>${icon(TASK_KINDS, x.kind)} ${x.title}</b>
+        <span>${dayName(taskDate(x))}, ${fmtDate(taskDate(x))}${x.all_day ? '' : ' · ' + fmtTime(x.start_at)} · ${inDays(taskDate(x))}</span></button>
+      <button type="button" class="am-escort" onClick=${() => pickEscort(x)}>🤝 ${x.escort ? personName(x.escort) : 'מי ילווה?'}</button></li>`)}</ul>`}
   </section>`;
 }
 
 // ---------- 2. המשימה הבאה ----------
 export function nextTasks() {
   const today = todayISO();
-  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !(t.start_at && APPT_KINDS.includes(t.kind)))
+  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !isNotice(t) && !(t.start_at && APPT_KINDS.includes(t.kind)))
     .sort((a, b) => {
       const da = taskDate(a), db = taskDate(b);
       const ra = !da ? 2 : da < today ? 0 : 1, rb = !db ? 2 : db < today ? 0 : 1;
@@ -76,6 +81,19 @@ function NextTask() {
     : html`<p class="muted">אין משימות פתוחות 🎉</p>`}
   </section>`;
 }
+
+// ---------- מידע חשוב: אזהרות והנחיות שצריך לזכור, ולא משימות ----------
+function NoticeView({ id }) {
+  useStore();
+  const t = store.get('tasks', id); if (!t) return null;
+  const doc = store.get('documents', t.source_document_id);
+  return html`<div class="sheet"><p class="pre notice-text">${t.doctor_request || t.notes || t.title}</p>
+    ${doc && html`<${DocChip} d=${doc} small />`}
+    ${t.due_date && html`<p class="muted small">בתוקף עד ${fmtDate(t.due_date)}</p>`}
+    ${store.can('write') && html`<div class="form-actions"><button class="btn" onClick=${() => editRecord('tasks', t)}>✎ עריכה</button></div>`}</div>`;
+}
+const Notices = () => activeNotices().map(t => html`<button type="button" key=${t.id} class="notice-box" onClick=${() => openModal('⚠️ ' + t.title, html`<${NoticeView} id=${t.id} />`)}>
+  <span class="nb-ic" aria-hidden="true">⚠️</span><span class="nb-t"><small>חשוב לדעת</small><b>${t.title}</b></span><span class="nb-go">לפרטים ←</span></button>`);
 
 // ---------- 3. ריבועים: תרופות / רשימת קניות / בדיקות / עדכונים / פרטים כלליים ----------
 // כל ריבוע פותח חלון עם התוכן המלא – כך המסך הראשי נשאר קליל.
@@ -159,10 +177,12 @@ export function Home() {
       <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         <div class="hero-chips">${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}<${PinAdd} /></div></div></div>
     </header>
+    <${HonorQuote} />
     ${blood && html`<div class=${'blood-due' + (blood.passed ? '' : ' soon')} role="status"><span>🩸 <b>${blood.passed ? 'עבר חודש מבדיקות הדם האחרונות' : `לקבוע בדיקות דם ל־${fmtDate(blood.target)}`}</b> (${blood.passed ? '' : 'הקודמת: '}${fmtDate(blood.last)})</span>
       ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test', due_date: blood.passed ? null : blood.target } })}>לקבוע</button>`}</div>`}
     <${PinnedNotes} />
     <div class="home-cards"><${NextAppointment} /><${NextTask} /></div>
+    <${Notices} />
     <nav class="tiles" aria-label="נושאים">
       ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}
       <${Tile} i=${1} icon="🛒" title="רשימת קניות" color="t-green" sub=${need.length ? `${need.length} תרופות נגמרו` : 'הכול במלאי'} badge=${need.length || 0}
@@ -172,5 +192,6 @@ export function Home() {
       ${full && html`<${Tile} i=${4} icon="🖼️" title="גלריה" color="t-coral" sub=${newPhotos ? (newPhotos === 1 ? 'תמונה חדשה' : `${newPhotos} תמונות חדשות`) : `${galleryPhotos().length} תמונות`} badge=${newPhotos} onClick=${() => openModal('🖼️ גלריה', html`<${Gallery} />`, { wide: true })} />`}
       <${Tile} i=${5} icon="🙂" title="אזור אישי" color="t-teal" sub="תמונה, פתק והתראות" href="#/me" />
     </nav>
+    <${MissingVisitors} />
   </div>`;
 }

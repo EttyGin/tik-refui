@@ -31,6 +31,10 @@ export function treatmentStats() {
 
 export const OPEN_STATUSES = ['pending', 'scheduled', 'postponed'];
 
+// מידע חשוב (kind = notice): לא משימה. מוצג עד תאריך התוקף (due_date), או תמיד אם אין תאריך
+export const isNotice = t => t.kind === 'notice';
+export const activeNotices = () => store.rows('tasks').filter(t => isNotice(t) && OPEN_STATUSES.includes(t.status) && !(taskDate(t) && taskDate(t) < todayISO()));
+
 export function upcomingTasks(kinds = null) {
   const now = new Date();
   return store.rows('tasks')
@@ -40,10 +44,10 @@ export function upcomingTasks(kinds = null) {
 }
 export function overdueTasks() {
   const today = todayISO();
-  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && taskDate(t) && taskDate(t) < today);
+  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !isNotice(t) && taskDate(t) && taskDate(t) < today);
 }
 export function unscheduledTasks() {
-  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !t.start_at)
+  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !isNotice(t) && !t.start_at)
     .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
 }
 // המלצות מציר הזמן שעדיין אין להן משימה פתוחה או שבוצעה

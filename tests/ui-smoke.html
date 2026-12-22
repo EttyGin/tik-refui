@@ -32,6 +32,7 @@ import { Toasts } from '../js/lib.js';
 import { Shell, NAV } from '../js/app.js';
 import { _peopleDebug } from '../js/people.js';
 import { _notesDebug } from '../js/notes.js';
+import { _visitsDebug, QUOTES } from '../js/family-corner.js';
 import { _galleryDebug } from '../js/gallery.js';
 import { _chatDebug } from '../js/pages/chat.js';
 import { treatmentStats, bloodTestDue } from '../js/derive.js';
@@ -66,6 +67,11 @@ put('documents', { title: 'סיכום ביקור (דוגמה)', doc_date: d(-20)
 put('tasks', { title: 'תור לדוגמה', kind: 'doctor_appt', status: 'scheduled', start_at: iso(1), doctor_id: onc.id, responsible: 'brother@example.com', escort: 'tester@example.com', needs_prep: true, remind_days: [3, 1, 0] });
 put('tasks', { title: 'לקבוע בדיקה לדוגמה', kind: 'schedule', status: 'pending', due_date: d(-1), related_event_id: e2.id, responsible: 'tester@example.com', remind_days: [1] });
 put('tasks', { title: 'תוצאות לדוגמה', kind: 'results', status: 'pending', start_at: iso(-3), remind_days: [0] });
+put('tasks', { title: 'PET-CT לדוגמה', kind: 'pet_ct', status: 'scheduled', start_at: iso(14), remind_days: [1] });
+put('tasks', { title: 'אקו לב לדוגמה עם כותרת ארוכה במיוחד', kind: 'followup', status: 'scheduled', start_at: iso(20), escort: 'brother@example.com', remind_days: [1] });
+put('tasks', { title: 'תור רביעי', kind: 'doctor_appt', status: 'scheduled', start_at: iso(36), remind_days: [1] });
+put('tasks', { title: 'מידע חשוב לדוגמה: מה עושים במחלה חריפה', kind: 'notice', status: 'pending', all_day: true, due_date: d(40), doctor_request: 'טקסט ההנחיה המלא לדוגמה', remind_days: [40] });
+put('tasks', { title: 'מידע שפג תוקפו', kind: 'notice', status: 'pending', all_day: true, due_date: d(-2), remind_days: [] });
 put('daily_logs', { log_date: d(-1), feeling: 'סביר', energy: 3, appetite: 'חלקי', symptoms: 'עייפות, בחילה' });
 put('daily_logs', { log_date: d(-3), feeling: 'טוב', energy: 4, appetite: 'טוב', symptoms: 'עייפות' });
 put('memories', { kind: 'photo', item_date: d(-60), caption: 'תמונה לדוגמה – כיתוב קצר מתחת לתמונה', author: 'אח', storage_path: 'test/p1.jpg', mime_type: 'image/jpeg', size_bytes: 300000 });
@@ -83,7 +89,9 @@ _notesDebug.st.rows = [{ id: 'n1', email: 'brother@example.com', body: 'שבוע
 Object.assign(_galleryDebug.st, { loaded: true });
 put('memories', { kind: 'photo', caption: 'חדשה של אח', storage_path: 'test/n1.jpg', mime_type: 'image/jpeg', created_at: new Date().toISOString(), created_by: 'brother@example.com' });
 put('memories', { kind: 'photo', caption: 'חדשה שלי', storage_path: 'test/n2.jpg', mime_type: 'image/jpeg', created_at: new Date().toISOString() });
-window.__dbg = { gallery: _galleryDebug, people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
+store.users.push({ email: 'sis@example.com', display_name: 'אחות (מדומה)', role: 'member', active: true, created_at: iso(-39) });
+_visitsDebug.set([{ email: 'tester@example.com', last_at: ago(1) }, { email: 'brother@example.com', last_at: ago(1) }, { email: 'mom@example.com', last_at: ago(60 * 24 * 9) }, { email: 'sis@example.com', last_at: ago(60 * 24 * 16) }]);
+window.__dbg = { visits: _visitsDebug, QUOTES, gallery: _galleryDebug, people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
 store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
 
 // שמירה בזיכרון בלבד

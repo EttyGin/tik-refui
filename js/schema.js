@@ -52,6 +52,7 @@ export const TASK_KINDS = [
   ['schedule', 'לקבוע תור / בדיקה', '📅'],
   ['question', 'שאלה לרופא', '❓'],
   ['task', 'משימה אחרת', '✔️'],
+  ['notice', 'מידע חשוב / אזהרה (לא משימה)', '⚠️'],
 ];
 export const TASK_STATUS = [
   ['pending', 'ממתין'],
@@ -256,7 +257,7 @@ export const TABLES = {
       { k: 'status', label: 'סטטוס', type: 'select', options: TASK_STATUS, def: 'pending' },
       { k: 'start_at', label: 'תאריך ושעה', type: 'datetime' },
       { k: 'all_day', label: 'השעה עדיין לא ידועה', type: 'bool' },
-      { k: 'due_date', label: 'יעד לביצוע (אם אין עדיין מועד)', type: 'date' },
+      { k: 'due_date', label: 'יעד לביצוע (אם אין עדיין מועד). במידע חשוב: בתוקף עד', type: 'date' },
       { k: 'location', label: 'מיקום', type: 'text' },
       { k: 'doctor_id', label: 'רופא', type: 'ref', ref: 'doctors' },
       { k: 'institution_id', label: 'מוסד', type: 'ref', ref: 'institutions' },

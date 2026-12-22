@@ -846,3 +846,25 @@ button.msg-quote { font: inherit; font-size: .9rem; display: grid; width: 100%; 
 }
 .filters .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .filters .seg button { white-space: nowrap; }
 .content { grid-template-columns: minmax(0, 1fr); }
+
+/* עוד שני תורים בקוביית התור הבא, ומידע חשוב */
+.appt-more { list-style: none; margin: .45rem 0 0; padding: .1rem 0 0; border-top: 1px solid rgba(255,255,255,.3); }
+.appt-more li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; } .appt-more li + li { border-top: 1px solid rgba(255,255,255,.18); }
+.am-main { font: inherit; flex: 1; min-width: 0; display: grid; text-align: start; background: none; border: 0; padding: 0; color: #fff; cursor: pointer; line-height: 1.3; }
+.am-main b { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .am-main span { font-size: .85rem; opacity: .95; }
+.am-escort { font: inherit; flex: none; font-size: .82rem; min-height: 32px; border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.14); color: #fff; border-radius: 99px; padding: .1rem .65rem; cursor: pointer; }
+.notice-box { font: inherit; width: 100%; display: flex; align-items: center; gap: .6rem; text-align: start; cursor: pointer; color: #6b4300; background: #fff1d0; border: 1px solid #f0c667; border-inline-start: 6px solid #e59a12; border-radius: 14px; padding: .4rem .75rem; }
+.nb-ic { font-size: 1.3rem; } .nb-t { flex: 1; min-width: 0; display: grid; line-height: 1.3; } .nb-t small { font-size: .75rem; } .nb-t b { font-size: .93rem; } .nb-go { flex: none; font-size: .8rem; text-decoration: underline; }
+.notice-text { font-size: 1.12rem; line-height: 1.7; margin: 0; }
+
+/* כיבוד הורים: גובה קבוע, כדי שהמסך לא יקפוץ כשהכיתוב מתחלף */
+.honor { font: inherit; width: 100%; height: 66px; display: grid; place-items: center; text-align: center; cursor: pointer; padding: .3rem .9rem; border-radius: 14px; border: 1px solid #ead7a4; color: #5c4312;
+  background: linear-gradient(120deg, #fffaf0, #fdf0cf 50%, #fffaf0); }
+.honor-in { display: grid; gap: .05rem; line-height: 1.3; } .honor-in b { font-size: .98rem; font-weight: 600; } .honor-in small { font-size: .74rem; color: #8a6a26; }
+@media (max-width: 400px) { .honor-in b { font-size: .9rem; } }
+@media (prefers-reduced-motion: no-preference) { .honor-in { animation: honorIn .8s ease both; } } @keyframes honorIn { from { opacity: 0; } }
+/* מי לא נכנס לאחרונה */
+.missing { background: #eef5ff; border: 1px solid #cfe0f7; border-radius: 14px; padding: .5rem .85rem; color: var(--navy); line-height: 1.35; text-align: center; }
+.missing > small { display: block; color: #4b5f80; font-size: .82rem; } .missing.all { background: #ebf8ef; border-color: #c5e8d0; color: #1b5e3c; font-size: .92rem; }
+.missing ul { list-style: none; margin: .4rem 0 .1rem; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.missing li { display: flex; align-items: center; gap: .4rem; background: #fff; border-radius: 99px; padding: .2rem .8rem .2rem .3rem; padding-inline: .3rem .8rem; font-size: .92rem; } .missing li small { color: var(--muted); font-size: .76rem; margin-inline-start: .35rem; }
