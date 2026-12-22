@@ -56,8 +56,8 @@ export function MissingVisitors() {
     return { email: v.email, days: at ? Math.floor((Date.now() - at) / 864e5) : 0, at };
   }).filter(v => !v.at || v.days >= DAYS).sort((a, b) => a.at - b.at);
   return html`<section class=${'missing' + (list.length ? '' : ' all')}>
-    ${list.length ? html`<b class="missing-h">💙 מחכים לכם כאן, למען אבא</b><small>לא נכנסו לאתר בארבעת הימים האחרונים:</small>
-      <ul>${list.map(v => html`<li key=${v.email}><${Avatar} email=${v.email} size=${28} /><span>${store.userName(v.email)}<small>${ago(v.days)}</small></span></li>`)}</ul>`
+    ${list.length ? html`<div class="missing-h"><b>💙 מחכים לכם כאן, למען אבא</b><small>לא ביקרו באתר בארבעת הימים האחרונים:</small></div>
+      <ul>${list.map(v => html`<li key=${v.email}><${Avatar} email=${v.email} size=${34} /><span>${store.userName(v.email)}<small>${ago(v.days)}</small></span></li>`)}</ul>`
     : html`<b>💙 כל המשפחה נכנסה בארבעת הימים האחרונים. תזכו למצוות!</b>`}
   </section>`;
 }

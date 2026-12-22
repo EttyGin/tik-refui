@@ -147,6 +147,7 @@ export function Home() {
       <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         <div class="hero-chips">${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}<${PinAdd} /></div></div></div>
     </header>
+    <${MissingVisitors} />
     <${HonorQuote} />
     ${blood && html`<div class=${'blood-due' + (blood.passed ? '' : ' soon')} role="status"><span>🩸 <b>${blood.passed ? 'עבר חודש מבדיקות הדם האחרונות' : `לקבוע בדיקות דם ל־${fmtDate(blood.target)}`}</b> (${blood.passed ? '' : 'הקודמת: '}${fmtDate(blood.last)})</span>
       ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test', due_date: blood.passed ? null : blood.target } })}>לקבוע</button>`}</div>`}
@@ -162,6 +163,5 @@ export function Home() {
       ${full && html`<${Tile} i=${4} icon="🖼️" title="גלריה" color="t-coral" sub=${newPhotos ? (newPhotos === 1 ? 'תמונה חדשה' : `${newPhotos} תמונות חדשות`) : `${galleryPhotos().length} תמונות`} badge=${newPhotos} onClick=${() => openModal('🖼️ גלריה', html`<${Gallery} />`, { wide: true })} />`}
       <${Tile} i=${5} icon="🙂" title="אזור אישי" color="t-teal" sub="תמונה, פתק והתראות" href="#/me" />
     </nav>
-    <${MissingVisitors} />
   </div>`;
 }
