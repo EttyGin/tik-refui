@@ -1,7 +1,7 @@
 // המסך הראשי ("אבא 360"): רק מה שחשוב עכשיו, כל דבר בבאנר נפרד.
-// 1. התור הבא + מי מלווה  2. המשימה הבאה  3. תרופות  4. תוצאות בדיקות אחרונות  5. עדכונים אחרונים
+// 1. שלושת התורים הקרובים + מי מלווה  2. מידע חשוב  3. ריבועים (תרופות, קניות, בדיקות, עדכונים, גלריה, אזור אישי)  4. מי לא נכנס
 // שאר המידע נמצא בתפריט הצד ובמסך "פרטים כלליים".
-import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, todayISO, daysBetween, taskDate, HEB_DAYS, toast, errText } from '../lib.js';
+import { html, useState, useStore, store, fmtDate, fmtTime, fmtDateTime, todayISO, daysBetween, taskDate, HEB_DAYS, HEB_MONTHS } from '../lib.js';
 import { upcomingTasks, OPEN_STATUSES, bloodTestDue, isNotice, activeNotices } from '../derive.js';
 import { TASK_KINDS, icon } from '../schema.js';
 import { refLabel, editRecord, personName, openModal, closeModal } from '../components.js';
@@ -20,67 +20,37 @@ const dayName = d => 'יום ' + HEB_DAYS[new Date(d + 'T12:00:00').getDay()];
 const short = (s, n = 110) => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
 const lines = s => (s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
 
-// ---------- 1. התור הבא ----------
-function NextAppointment() {
-  const [t, ...more] = upcomingTasks(APPT_KINDS).slice(0, 3); // התור הקרוב במלואו, ואחריו עוד שניים בשורה קצרה
-  if (!t) return html`<section class="hb hb-appt empty-appt"><div class="hb-label">📅 התור הבא</div>
-    <p class="hb-big">אין תור קרוב ביומן</p><a class="hb-btn" href="#/calendar">ליומן ←</a></section>`;
-  const d = taskDate(t);
+// ---------- 1. התורים הקרובים: שלושה כרטיסים, הקרוב ביותר גדול ובולט ----------
+function ApptCard({ t, first }) {
+  const d = taskDate(t); const day = new Date(d + 'T12:00:00');
   const doc = store.get('documents', t.source_document_id);
   const prep = [...lines(t.prep_instructions), ...lines(t.bring_documents).map(x => 'להביא: ' + x)];
-  return html`<section class="hb hb-appt">
-    <div class="hb-label">📅 התור הבא <span class="hb-when">${inDays(d)}</span>
-      <span class="hb-label-links"><button class="hb-link" onClick=${() => editRecord('tasks', t)}>פרטי התור</button> · <a class="hb-link" href="#/calendar">כל התורים</a></span></div>
-    <div class="appt-date"><b>${dayName(d)}, ${fmtDate(d)}</b>${!t.all_day && html`<span class="appt-time">🕘 ${fmtTime(t.start_at)}</span>`}</div>
-    <h2 class="appt-title">${icon(TASK_KINDS, t.kind)} ${t.title}</h2>
-    ${(t.doctor_id || t.location || t.institution_id) && html`<p class="appt-where">${t.doctor_id ? '👨‍⚕️ ' + refLabel('doctors', t.doctor_id) : ''}${t.doctor_id && (t.location || t.institution_id) ? ' · ' : ''}${t.location || t.institution_id ? '📍 ' + (t.location || refLabel('institutions', t.institution_id)) : ''}</p>`}
-    ${prep.length > 0 && html`<details class="appt-req appt-prep"><summary>📝 מה צריך להכין (${prep.length})</summary><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></details>`}
-    ${t.doctor_request && html`<details class="appt-req"><summary>🩺 מה הרופא ביקש</summary><p class="pre">${t.doctor_request}</p>${doc && html`<${DocChip} d=${doc} small />`}</details>`}
-    <div class=${'appt-escort ' + (t.escort ? '' : 'none')}>
-      ${t.escort ? html`<span>🤝 מלווה את אבא: <b>${personName(t.escort)}</b></span>` : html`<span>🤝 עדיין לא נקבע מי מלווה</span>`}
-      <button class="hb-btn light" onClick=${() => pickEscort(t)}>${t.escort ? 'שינוי' : 'מי ילווה?'}</button>
-    </div>
-    ${more.length > 0 && html`<ul class="appt-more">${more.map(x => html`<li key=${x.id}>
-      <button type="button" class="am-main" onClick=${() => editRecord('tasks', x)}><b>${icon(TASK_KINDS, x.kind)} ${x.title}</b>
-        <span>${dayName(taskDate(x))}, ${fmtDate(taskDate(x))}${x.all_day ? '' : ' · ' + fmtTime(x.start_at)} · ${inDays(taskDate(x))}</span></button>
-      <button type="button" class="am-escort" onClick=${() => pickEscort(x)}>🤝 ${x.escort ? personName(x.escort) : 'מי ילווה?'}</button></li>`)}</ul>`}
+  const doctor = t.doctor_id && refLabel('doctors', t.doctor_id);
+  const place = t.location || (t.institution_id && refLabel('institutions', t.institution_id));
+  return html`<article class=${'ap' + (first ? ' first' : '')}>
+    <button type="button" class="ap-main" title="לפרטי התור" onClick=${() => editRecord('tasks', t)}>
+      <span class="ap-date"><small>${dayName(d)}</small><b>${day.getDate()}</b><small>${HEB_MONTHS[day.getMonth()]}</small></span>
+      <span class="ap-info"><span class="ap-in">${first ? 'התור הבא · ' : ''}${inDays(d)}</span>
+        <b class="ap-title">${t.title}</b>
+        <span class="ap-line">🕘 ${t.all_day ? 'השעה עוד לא ידועה' : html`<b>${fmtTime(t.start_at)}</b>`}</span>
+        ${doctor && !t.title.includes(doctor) && html`<span class="ap-line">👨‍⚕️ ${doctor}</span>`}
+        ${place && html`<span class="ap-line">📍 ${place}</span>`}</span></button>
+    ${prep.length > 0 && html`<details class="ap-more"><summary>📝 מה צריך להכין</summary><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></details>`}
+    ${first && t.doctor_request && html`<details class="ap-more"><summary>🩺 מה הרופא ביקש</summary><p class="pre">${t.doctor_request}</p>${doc && html`<${DocChip} d=${doc} small />`}</details>`}
+    <button type="button" class=${'ap-escort' + (t.escort ? '' : ' none')} onClick=${() => pickEscort(t)}>
+      <span>🤝 ${t.escort ? html`מלווה: <b>${personName(t.escort)}</b>` : 'עוד לא נקבע מלווה'}</span><u>${t.escort ? 'שינוי' : 'מי ילווה?'}</u></button>
+  </article>`;
+}
+function Appointments() {
+  const list = upcomingTasks(APPT_KINDS).slice(0, 3);
+  const open = openTasks().length;
+  return html`<section class="appts" aria-label="התורים הקרובים">
+    <div class="appts-head"><h2>📅 התורים הקרובים</h2><a href="#/calendar">כל התורים</a>${open > 0 && html`<a href="#/calendar/tasks">משימות (${open})</a>`}</div>
+    ${list.length ? html`<div class=${'appts-grid n' + list.length}>${list.map((t, i) => html`<${ApptCard} key=${t.id} t=${t} first=${i === 0} />`)}</div>`
+      : html`<p class="appts-none">אין תור קרוב ביומן</p>`}
   </section>`;
 }
-
-// ---------- 2. המשימה הבאה ----------
-export function nextTasks() {
-  const today = todayISO();
-  return store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !isNotice(t) && !(t.start_at && APPT_KINDS.includes(t.kind)))
-    .sort((a, b) => {
-      const da = taskDate(a), db = taskDate(b);
-      const ra = !da ? 2 : da < today ? 0 : 1, rb = !db ? 2 : db < today ? 0 : 1;
-      return ra - rb || (da || '').localeCompare(db || '') || (a.created_at || '').localeCompare(b.created_at || '');
-    });
-}
-function NextTask() {
-  const all = nextTasks();
-  const t = all[0];
-  const [busy, setBusy] = useState(false);
-  async function done() {
-    setBusy(true);
-    try { await store.save('tasks', { status: 'done', done_at: new Date().toISOString() }, t); toast('המשימה סומנה כבוצעה ✓'); }
-    catch (e) { toast(errText(e), 'err'); }
-    setBusy(false);
-  }
-  const d = t && taskDate(t);
-  const late = d && d < todayISO();
-  return html`<section class="hb hb-card hb-task c-green">
-    <div class="hb-head"><span class="hb-icon">✅</span><h2>המשימה הבאה</h2>
-      <span class="hb-head-acts">${t && store.can('write') && html`<button class="btn small" disabled=${busy} onClick=${done}>✓ בוצע</button>`}
-      <a class="btn small primary" href="#/calendar/tasks">כל המשימות${all.length ? ` (${all.length})` : ''}</a></span></div>
-    ${t ? html`<div class="task-big" onClick=${() => editRecord('tasks', t)}>
-        <b>${t.title}</b>
-        <span class=${late ? 'danger-text' : 'muted'}>${d ? (late ? '⚠️ באיחור – היה צריך עד ' : 'עד ') + fmtDate(d) + ` (${inDays(d)})` : 'ללא תאריך יעד'}${t.responsible ? ' · אחראי: ' + store.userName(t.responsible) : ''}</span>
-        ${t.doctor_request && html`<small class="muted">${short(t.doctor_request)}</small>`}
-      </div>`
-    : html`<p class="muted">אין משימות פתוחות 🎉</p>`}
-  </section>`;
-}
+const openTasks = () => store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !isNotice(t) && !(t.start_at && APPT_KINDS.includes(t.kind)));
 
 // ---------- מידע חשוב: אזהרות והנחיות שצריך לזכור, ולא משימות ----------
 function NoticeView({ id }) {
@@ -181,7 +151,7 @@ export function Home() {
     ${blood && html`<div class=${'blood-due' + (blood.passed ? '' : ' soon')} role="status"><span>🩸 <b>${blood.passed ? 'עבר חודש מבדיקות הדם האחרונות' : `לקבוע בדיקות דם ל־${fmtDate(blood.target)}`}</b> (${blood.passed ? '' : 'הקודמת: '}${fmtDate(blood.last)})</span>
       ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test', due_date: blood.passed ? null : blood.target } })}>לקבוע</button>`}</div>`}
     <${PinnedNotes} />
-    <div class="home-cards"><${NextAppointment} /><${NextTask} /></div>
+    <${Appointments} />
     <${Notices} />
     <nav class="tiles" aria-label="נושאים">
       ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}

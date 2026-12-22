@@ -868,3 +868,28 @@ button.msg-quote { font: inherit; font-size: .9rem; display: grid; width: 100%; 
 .missing > small { display: block; color: #4b5f80; font-size: .82rem; } .missing.all { background: #ebf8ef; border-color: #c5e8d0; color: #1b5e3c; font-size: .92rem; }
 .missing ul { list-style: none; margin: .4rem 0 .1rem; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
 .missing li { display: flex; align-items: center; gap: .4rem; background: #fff; border-radius: 99px; padding: .2rem .8rem .2rem .3rem; padding-inline: .3rem .8rem; font-size: .92rem; } .missing li small { color: var(--muted); font-size: .76rem; margin-inline-start: .35rem; }
+
+/* v0.9.3 – התורים הקרובים ככרטיסים עם תאריך גדול */
+.appts { display: grid; gap: .55rem; }
+.appts-head { display: flex; align-items: baseline; gap: .9rem; padding: 0 .2rem; } .appts-head h2 { font-size: 1.25rem; font-weight: 800; color: var(--navy); margin-inline-end: auto; } .appts-head a { font-size: .9rem; font-weight: 600; padding: .3rem 0; }
+.appts-none { margin: 0; padding: 1rem; text-align: center; background: #fff; border-radius: 18px; color: var(--muted); }
+.appts-grid { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1fr); }
+.ap { background: #fff; border: 1px solid #cfe0f5; border-radius: 20px; padding: .7rem; display: flex; flex-direction: column; gap: .5rem; box-shadow: 0 4px 14px rgba(13,47,107,.08); min-width: 0; }
+.ap-main { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: start; cursor: pointer; display: flex; gap: .85rem; align-items: center; min-width: 0; }
+.ap-date { flex: none; width: 80px; align-self: stretch; min-height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 16px; background: #e3effc; color: var(--navy); line-height: 1.15; }
+.ap-date b { font-size: 2.1rem; font-weight: 800; } .ap-date small { font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.ap-info { flex: 1; min-width: 0; display: grid; gap: .12rem; justify-items: start; }
+.ap-in { font-size: .82rem; font-weight: 700; color: var(--primary); background: #e3effc; border-radius: 99px; padding: .05rem .65rem; }
+.ap-title { font-size: 1.15rem; line-height: 1.3; color: var(--navy); overflow-wrap: anywhere; }
+.ap-line { font-size: .98rem; color: #33486b; line-height: 1.35; } .ap-line b { font-size: 1.08rem; }
+.ap-more { font-size: .95rem; } .ap-more summary { cursor: pointer; font-weight: 600; padding: .15rem .2rem; } .ap-more ul { margin: .2rem 0; padding-inline-start: 1.3rem; } .ap-more p { margin: .3rem 0; }
+.ap-escort { font: inherit; margin-top: auto; min-height: 42px; display: flex; justify-content: space-between; align-items: center; gap: .6rem; border: 0; border-radius: 13px; padding: .35rem .85rem; cursor: pointer; background: #e6f6ec; color: #1b5e3c; text-align: start; }
+.ap-escort.none { background: #fff1d0; color: #7a4f00; } .ap-escort u { font-weight: 700; flex: none; }
+.ap.first { background: linear-gradient(135deg, #1565c0, #1e88e5); color: #fff; border: 0; padding: .9rem; box-shadow: 0 10px 28px rgba(21,101,192,.3); }
+.ap.first .ap-date { width: 98px; min-height: 116px; background: #fff; } .ap.first .ap-date b { font-size: 2.9rem; } .ap.first .ap-date small { font-size: .92rem; }
+.ap.first .ap-title { color: #fff; font-size: 1.4rem; font-weight: 800; } .ap.first .ap-line { color: #fff; font-size: 1.05rem; } .ap.first .ap-line b { font-size: 1.25rem; }
+.ap.first .ap-in { background: rgba(255,255,255,.22); color: #fff; font-size: .9rem; }
+@media (min-width: 900px) {
+  .appts-grid.n3 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); } .appts-grid.n2 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .ap:not(.first) .ap-date { width: 74px; }
+}
