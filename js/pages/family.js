@@ -1,6 +1,7 @@
 import { html, useState, useStore, store, sb, fmtDate, toast, errText } from '../lib.js';
 import { ROLES, label } from '../schema.js';
 import { PageHead, Empty, openModal, closeModal, confirmDialog, Field } from '../components.js';
+import { Avatar } from '../people.js';
 import { escortStats, canonName, EscortPerson } from '../escorts.js';
 
 const showEscort = p => openModal(`🤝 ${p.name} ליווה את אבא – ${p.dates.length} ${p.dates.length === 1 ? 'פעם' : 'פעמים'}`, html`<${EscortPerson} person=${p} />`, { wide: true });
@@ -59,7 +60,7 @@ export function Family() {
   </${PageHead}>
   ${!admin && html`<div class="note info">רק מנהל מערכת יכול להוסיף או להסיר משתמשים.</div>`}
   <div class="cards">${s.users.map(u => html`<article class=${'card item ' + (u.active ? '' : 'dim')}>
-    <div class="card-head"><h3>${u.display_name || u.email.split('@')[0]} ${u.email === s.me.email ? html`<small class="muted">(אני)</small>` : ''}</h3>
+    <div class="card-head"><h3 class="with-av"><${Avatar} email=${u.email} size=${34} /> ${u.display_name || u.email.split('@')[0]} ${u.email === s.me.email ? html`<small class="muted">(אני)</small>` : ''}</h3>
       <span class=${'badge r-' + u.role}>${label(ROLES, u.role).split(' –')[0]}</span></div>
     <p dir="ltr" class="muted ltr">${u.email}</p>
     <small class="muted">${u.active ? 'גישה פעילה' : '⛔ הגישה בוטלה'} · נוסף ${fmtDate(u.created_at)}${u.added_by ? ' ע״י ' + store.userName(u.added_by) : ''}</small>

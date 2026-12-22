@@ -24,7 +24,7 @@ function requestUrls(paths) {
     urlWaiters.forEach(f => f());
   }, 30);
 }
-function useUrls(paths) {
+export function useUrls(paths) {
   const [, setN] = useState(0);
   useEffect(() => { const f = () => setN(n => n + 1); urlWaiters.add(f); return () => urlWaiters.delete(f); }, []);
   useEffect(() => { requestUrls(paths); }, [paths.join('|')]);
@@ -44,7 +44,7 @@ async function resize(file, maxSide, quality) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', quality));
 }
 const validDate = (y, m, d) => +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31 && +y >= 1950 && +y <= 2100 ? `${y}-${m}-${d}` : null;
-async function guessPhotoDate(file) {
+async function guessPhotoDate(file, strict = false) {
   // 1. תאריך הצילום מתוך נתוני ה-EXIF של התמונה
   try {
     const bytes = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer());
@@ -55,11 +55,34 @@ async function guessPhotoDate(file) {
   // 2. תאריך מתוך שם הקובץ (IMG-20260305-WA0001, WhatsApp Image 2026-03-05…)
   const m = file.name.match(/(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)/);
   if (m) { const d = validDate(m[1], m[2], m[3]); if (d) return d; }
-  // 3. תאריך השמירה של הקובץ
-  if (file.lastModified) { const d = new Date(file.lastModified); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  // 3. תאריך השמירה של הקובץ (לא בהעלאה מהירה: שם אין מי שיבדוק את התאריך)
+  if (!strict && file.lastModified) { const d = new Date(file.lastModified); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   return null;
 }
 const myName = () => (store.me && (store.me.display_name || store.me.email.split('@')[0])) || '';
+
+// ---------- העלאה מהירה מהגלריה: בלי טופס. תאריך נרשם רק אם הוא מופיע בתמונה עצמה או בשם הקובץ ----------
+export async function quickAddPhotos(files, onStep) {
+  const r = { ok: 0, dup: 0, fail: 0, err: '' };
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]; onStep && onStep(i + 1);
+    try {
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) throw new Error('סוג הקובץ לא נתמך');
+      const hash = await sha256(file);
+      if (store.rows('memories').some(m => m.sha256 === hash)) { r.dup++; continue; }
+      const id = crypto.randomUUID(); const date = await guessPhotoDate(file, true);
+      const folder = (date || todayISO()).slice(0, 7);
+      const [main, thumb] = [await resize(file, 2400, 0.86), await resize(file, 520, 0.8)];
+      const path = `photos/${folder}/${id}.jpg`, thumbPath = `thumbs/${folder}/${id}.jpg`;
+      const a = await sb.storage.from(BUCKET).upload(path, main, { contentType: 'image/jpeg' }); if (a.error) throw a.error;
+      const b = await sb.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: 'image/jpeg' });
+      await store.save('memories', { id, kind: 'photo', item_date: date, author: myName() || null, storage_path: path, thumb_path: b.error ? null : thumbPath,
+        file_name: file.name, mime_type: 'image/jpeg', size_bytes: main.size, sha256: hash });
+      r.ok++;
+    } catch (e) { r.fail++; r.err = errText(e); }
+  }
+  return r;
+}
 
 // ---------- העלאת תמונות ----------
 function PhotoUploader() {
@@ -310,8 +333,14 @@ const editMemory = m => m.kind === 'writing'
   : editRecord('memories', m, { hide: ['kind', 'body', 'title', ...(m.kind === 'video' && !m.storage_path ? [] : ['video_url'])], onSaved: r => offerEscorts([r || m]) });
 
 // ---------- צפייה בתמונה בגודל מלא, עם מעבר לתמונה הבאה ----------
-function PhotoViewer({ list, start }) {
+export function PhotoViewer({ list, start }) {
   const [i, setI] = useState(start);
+  const sw = useRef(null);
+  const swipeEnd = e => { // החלקה: שמאלה לקודמת, ימינה לבאה (כמו החצים)
+    const s = sw.current; sw.current = null; if (!s || !e.changedTouches[0]) return;
+    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) setI(x => Math.max(0, Math.min(list.length - 1, x + (dx > 0 ? 1 : -1))));
+  };
   const m = store.get('memories', list[i]) || {};
   const url = useUrls([m.storage_path, m.thumb_path]);
   useEffect(() => {
@@ -327,7 +356,7 @@ function PhotoViewer({ list, start }) {
     : isImg ? (src ? html`<img src=${src} alt=${m.caption || ''} />` : html`<div class="muted">טוען…</div>`)
     : html`<div class="note info">את הקובץ הזה (HEIC) הדפדפן לא יודע להציג. אפשר להוריד אותו ולפתוח בטלפון.</div>`;
   return html`<div class="viewer">
-    <div class="viewer-img">
+    <div class="viewer-img" onTouchStart=${e => { sw.current = e.touches.length === 1 && m.kind !== 'video' ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }} onTouchEnd=${swipeEnd}>
       ${media}
       ${i < list.length - 1 && html`<button class="viewer-nav next" aria-label="התמונה הבאה" onClick=${() => setI(i + 1)}>‹</button>`}
       ${i > 0 && html`<button class="viewer-nav prev" aria-label="התמונה הקודמת" onClick=${() => setI(i - 1)}>›</button>`}
@@ -359,10 +388,10 @@ function WritingView({ m }) {
 const isHeic = m => /heic|heif/i.test(m.mime_type || m.file_name || '');
 const isMedia = m => m.kind === 'photo' || m.kind === 'video';
 const mediaTitle = m => m.caption ? m.caption.slice(0, 60) : m.kind === 'video' ? 'סרטון' : 'תמונה';
-const Thumb = ({ m, url }) => html`${url(m.thumb_path || (m.kind === 'photo' ? m.storage_path : null)) && !isHeic(m)
+export const Thumb = ({ m, url }) => html`${url(m.thumb_path || (m.kind === 'photo' ? m.storage_path : null)) && !isHeic(m)
     ? html`<img src=${url(m.thumb_path || m.storage_path)} alt=${m.caption || ''} loading="lazy" />` : html`<span>${m.kind === 'video' ? '🎬' : '🖼️'}</span>`}
   ${m.kind === 'video' && html`<span class="play-badge">▶${m.duration_sec ? ' ' + fmtDur(m.duration_sec) : m.video_url && !m.storage_path ? ' קישור' : ''}</span>`}`;
-const thumbPaths = list => list.filter(isMedia).map(m => m.thumb_path || (m.kind === 'photo' ? m.storage_path : null)).filter(Boolean);
+export const thumbPaths = list => list.filter(isMedia).map(m => m.thumb_path || (m.kind === 'photo' ? m.storage_path : null)).filter(Boolean);
 
 // ---------- פס תמונות קטנות (משמש גם במסכים אחרים: בני משפחה, בירור פרטים) ----------
 export function PhotoStrip({ items }) {

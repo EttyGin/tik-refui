@@ -24,12 +24,17 @@ import { Details } from './pages/details.js';
 import { Chat, startChat, useUnread } from './pages/chat.js';
 import { startShopping } from './shopping.js';
 import { AiOpinions, startAi } from './ai.js';
+import { startPeople, goOffline, PresencePill, Avatar } from './people.js';
+import { startNotes } from './notes.js';
+import { startPush, stopPush } from './push.js';
+import { Me } from './pages/me.js';
 import { Review, pendingItems } from './pages/review.js';
 
 const NAV = [
   ['dashboard', 'מסך ראשי', '🏠', Home],
   ['details', 'פרטים כלליים', '📋', Details],
   ['chat', "צ'אט משפחתי", '💬', Chat],
+  ['me', 'אזור אישי', '🙂', Me],
   ['overview', 'לוח בקרה מלא', '📊', Dashboard],
   ['review', 'ממתין לאישור', '✅', Review],
   ['lookup', 'בירור פרטים', '🔎', Lookup],
@@ -49,7 +54,7 @@ const NAV = [
   ['about', 'מדריך למשפחה', 'ℹ️', About],
   ['settings', 'גיבוי, ייצוא והגדרות', '⚙️', Settings],
 ];
-const LIMITED = ['dashboard', 'chat', 'doctors', 'calendar'];
+const LIMITED = ['dashboard', 'chat', 'me', 'doctors', 'calendar'];
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
@@ -127,8 +132,8 @@ function Shell() {
       <div class="brand"><span class="brand-heart">💙</span><div><b>אבא 360</b><small>התיק הרפואי של ${PATIENT_LABEL}</small></div><button class="icon-btn side-x" onClick=${() => setMenu(false)} aria-label="סגירת התפריט">✕</button></div>
       <nav>${allowed.map(([k, l, i]) => html`<a href=${'#/' + k} class=${k === cur[0] ? 'active' : ''}><span class="ni">${i}</span>${l}${k === 'review' && pendingCount > 0 ? html`<span class="nav-count">${pendingCount}</span>` : ''}${k === 'chat' && unread > 0 ? html`<span class="nav-count">${unread}</span>` : ''}</a>`)}</nav>
       <div class="side-foot">
-        <div class="me"><b>${s.me.display_name || s.me.email.split('@')[0]}</b><small dir="ltr">${s.me.email}</small></div>
-        <button class="link small" onClick=${async () => { await store.clearLocal(); await sb.auth.signOut(); }}>יציאה</button>
+        <a class="me" href="#/me" aria-label="האזור האישי שלי"><${Avatar} email=${s.me.email} size=${38} /><span><b>${s.me.display_name || s.me.email.split('@')[0]}</b><small dir="ltr">${s.me.email}</small></span></a>
+        <button class="link small" onClick=${async () => { await Promise.all([stopPush(), goOffline()]); await store.clearLocal(); await sb.auth.signOut(); location.reload(); }}>יציאה</button>
       </div>
     </aside>
     <div class="scrim" onClick=${() => setMenu(false)}></div>
@@ -139,8 +144,9 @@ function Shell() {
         <a class="top-brand" href="#/dashboard" aria-label="למסך הראשי">💙 <b>אבא <span>360</span></b></a>
         ${cur[0] !== 'dashboard' && html`<b class="top-title">${cur[1]}</b>`}
         <span class=${'sync ' + (s.online ? 'on' : 'off')} title=${s.lastSync ? 'סנכרון אחרון: ' + fmtDateTime(s.lastSync) : ''}>
-          ${s.online ? (s.queue.length ? `⏳ ${s.queue.length} ממתינים` : '● מסונכרן') : '○ ללא חיבור'}
+          ${s.online ? (s.queue.length ? `⏳ ${s.queue.length} ממתינים` : html`✓<span class="sync-l"> מסונכרן</span>`) : '○ ללא חיבור'}
         </span>
+        <${PresencePill} />
         <a class="chat-top" href="#/chat" aria-label=${"צ'אט משפחתי" + (unread ? ` – ${unread} הודעות חדשות` : '')}>💬<span class="chat-top-l">צ'אט</span>${unread > 0 && html`<i class="unread">${unread}</i>`}</a>
         <button class="icon-btn refresh-btn" onClick=${refreshApp} title="רענון — טעינת הגרסה והנתונים העדכניים" aria-label="רענון">🔄</button>
       </div>
@@ -172,6 +178,9 @@ function App() {
         startChat();
         startShopping();
         startAi();
+        startPeople();
+        startNotes();
+        startPush();
         if (alive) setState({ phase: 'app' });
       } catch (e) {
         // בלי אינטרנט: פתיחה מהעותק השמור במכשיר

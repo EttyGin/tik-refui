@@ -55,7 +55,6 @@ export function openRecommendations() {
     .sort((a, b) => a.followup_due.localeCompare(b.followup_due));
 }
 // בדיקות דם פעם בחודש: שבוע לפני שעובר חודש מהבדיקה האחרונה מזכירים לקבוע, אם אין בדיקה עתידית ביומן.
-// (הצעה של יוכבד, 20/12/2026; ההקדמה בשבוע – יחזקאל)
 // מחזיר { last, target, passed } – target הוא היום שבו מלא חודש – או null כשאין צורך בתזכורת. "התחייבות"/"הפניה" אינן בדיקה שבוצעה.
 export function bloodTestDue(today = todayISO()) {
   const isTest = s => /בדיקות? דם|ספירת דם/.test(s || '') && !/התחייבות|הפניה/.test(s || '');

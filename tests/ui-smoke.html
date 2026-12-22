@@ -30,6 +30,9 @@ import { html, render, store, todayISO, toISODate } from '../js/lib.js';
 import { ModalHost } from '../js/components.js';
 import { Toasts } from '../js/lib.js';
 import { Shell, NAV } from '../js/app.js';
+import { _peopleDebug } from '../js/people.js';
+import { _notesDebug } from '../js/notes.js';
+import { _chatDebug } from '../js/pages/chat.js';
 import { treatmentStats, bloodTestDue } from '../js/derive.js';
 
 const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return toISODate(x); };
@@ -70,6 +73,13 @@ put('memories', { kind: 'writing', item_date: d(-30), title: 'טור לדוגמ�
 put('memories', { kind: 'video', item_date: d(-20), caption: 'סרטון לדוגמה – אח עם אבא בים', author: 'אח', storage_path: 'test/v1.mp4', mime_type: 'video/mp4', size_bytes: 12000000, duration_sec: 42 });
 put('memories', { kind: 'video', item_date: d(-10), caption: 'סרטון ארוך בקישור', video_url: 'https://drive.google.com/file/d/example' });
 put('memories', { kind: 'photo', caption: 'תמונה בלי תאריך', storage_path: 'test/p3.jpg', mime_type: 'image/jpeg' });
+// v0.9: נוכחות, תמונת פרופיל, פתקים וצ'אט
+const ago = m => new Date(Date.now() - m * 60e3).toISOString();
+store.users.push({ email: 'mom@example.com', display_name: 'אמא (מדומה)', role: 'member', active: true, created_at: iso(-39) });
+_peopleDebug.st.presence.set('brother@example.com', { email: 'brother@example.com', state: 'online', last_active_at: ago(1) });
+_peopleDebug.st.presence.set('mom@example.com', { email: 'mom@example.com', state: 'online', last_active_at: ago(125) });
+_notesDebug.st.rows = [{ id: 'n1', email: 'brother@example.com', body: 'שבוע טוב לכולם! נתראה אצל אבא בערב', color: 'yellow', image_path: null, created_at: ago(60), updated_at: ago(60), deleted_at: null }];
+window.__dbg = { people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
 store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
 
 // שמירה בזיכרון בלבד

@@ -531,3 +531,121 @@ create policy aiop_insert on public.ai_opinions for insert to authenticated with
 create policy aiop_update on public.ai_opinions for update to authenticated using (public.can_write()) with check (public.can_write());
 create trigger audit after insert or update or delete on public.ai_opinions for each row execute function public.audit_row();
 alter publication supabase_realtime add table public.ai_opinions;
+
+-- ---------- 14. אזור אישי, פתקים נעוצים, נוכחות, התראות (v0.9.0). טבלאות חדשות בלבד ----------
+-- תמונות פרופיל. כל אחד מנהל את שלו; בעל המערכת יכול לקבוע תמונה רק למי שלא העלה בעצמו.
+create table public.user_avatars (
+  email text primary key default public.my_email(),
+  path text not null check (path like 'avatars/%'),
+  set_by text not null default public.my_email(),
+  updated_at timestamptz not null default now()
+);
+alter table public.user_avatars enable row level security;
+create policy av_select on public.user_avatars for select to authenticated using (public.my_role() is not null);
+create policy av_insert on public.user_avatars for insert to authenticated
+  with check (public.my_role() is not null and set_by = public.my_email() and (email = public.my_email() or public.is_owner()));
+create policy av_update on public.user_avatars for update to authenticated
+  using (public.my_role() is not null and (email = public.my_email() or (public.is_owner() and set_by <> email)))
+  with check (set_by = public.my_email() and (email = public.my_email() or public.is_owner()));
+create policy av_delete on public.user_avatars for delete to authenticated
+  using (public.my_role() is not null and (email = public.my_email() or (public.is_owner() and set_by <> email)));
+
+-- פתק נעוץ במסך הבית: פתק פעיל אחד לכל משתמש. הסרה = deleted_at.
+create table public.home_notes (
+  id uuid primary key default gen_random_uuid(),
+  email text not null default public.my_email(),
+  body text not null default '' check (char_length(body) <= 500),
+  color text not null default 'yellow' check (color in ('yellow','pink','blue','green','purple')),
+  image_path text check (image_path is null or image_path like 'notes/%'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create unique index home_notes_one_active on public.home_notes (email) where deleted_at is null;
+alter table public.home_notes enable row level security;
+create policy note_select on public.home_notes for select to authenticated using (public.my_role() is not null);
+create policy note_insert on public.home_notes for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
+create policy note_update on public.home_notes for update to authenticated
+  using (email = public.my_email() and public.my_role() is not null) with check (email = public.my_email());
+
+-- נוכחות: מצב וזמן פעילות אחרונה. הזמן נקבע תמיד בשרת.
+create table public.user_presence (
+  email text primary key default public.my_email(),
+  state text not null default 'online' check (state in ('online','offline')),
+  last_active_at timestamptz not null default now()
+);
+alter table public.user_presence enable row level security;
+create policy pres_select on public.user_presence for select to authenticated using (public.my_role() is not null);
+create policy pres_insert on public.user_presence for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
+create policy pres_update on public.user_presence for update to authenticated
+  using (email = public.my_email() and public.my_role() is not null) with check (email = public.my_email());
+create or replace function public.presence_touch() returns trigger language plpgsql set search_path = public as $$
+begin new.last_active_at := now(); return new; end $$;
+create trigger touch before insert or update on public.user_presence for each row execute function public.presence_touch();
+
+-- טוקנים של התראות. רישום ומחיקה רק דרך פונקציות, כי טלפון יכול לעבור ממשתמש למשתמש.
+create table public.push_tokens (
+  token text primary key check (char_length(token) between 20 and 4096),
+  email text not null,
+  platform text not null default 'android' check (platform in ('android','web')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index push_tokens_email_idx on public.push_tokens (email);
+alter table public.push_tokens enable row level security;
+create policy push_select_own on public.push_tokens for select to authenticated using (email = public.my_email());
+create or replace function public.register_push_token(p_token text, p_platform text default 'android', p_old text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is null then raise exception 'permission denied'; end if;
+  if p_old is not null and p_old <> p_token then delete from push_tokens where token = p_old and email = my_email(); end if;
+  insert into push_tokens(token, email, platform) values (p_token, my_email(), p_platform)
+  on conflict (token) do update set email = excluded.email, platform = excluded.platform, updated_at = now();
+end $$;
+create or replace function public.unregister_push_token(p_token text)
+returns void language sql security definer set search_path = public as $$
+  delete from push_tokens where token = p_token and email = my_email()
+$$;
+revoke execute on function public.register_push_token(text, text, text) from public, anon;
+revoke execute on function public.unregister_push_token(text) from public, anon;
+grant execute on function public.register_push_token(text, text, text) to authenticated;
+grant execute on function public.unregister_push_token(text) to authenticated;
+
+alter publication supabase_realtime add table public.user_avatars, public.home_notes, public.user_presence;
+
+-- אחסון פרטי לתמונות פרופיל ולתמונות של פתקים (תמונות הגלריה נשארות ב-memories)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('family', 'family', false, 5242880, array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
+create policy fam_read on storage.objects for select to authenticated using (bucket_id = 'family' and public.my_role() is not null);
+create policy fam_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'family' and public.my_role() is not null and (storage.foldername(name))[1] in ('avatars','notes'));
+
+-- הודעה חדשה בצ'אט -> פונקציית השרת chat-push. הסוד נוצר כאן ונשמר ב-Vault בלבד.
+create extension if not exists pg_net;
+do $$ begin
+  if not exists (select 1 from vault.secrets where name = 'chat_push_secret') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'chat_push_secret');
+  end if;
+end $$;
+create or replace function public.check_push_secret(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(p = (select decrypted_secret from vault.decrypted_secrets where name = 'chat_push_secret'), false)
+$$;
+revoke execute on function public.check_push_secret(text) from public, anon, authenticated;
+grant execute on function public.check_push_secret(text) to service_role;
+create or replace function public.chat_push_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.deleted_at is null and exists (select 1 from push_tokens where email <> new.email) then
+    perform net.http_post(
+      url := 'https://xhjnxczsvopduttqlkqm.supabase.co/functions/v1/chat-push',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'chat_push_secret')),
+      body := jsonb_build_object('message_id', new.id));
+  end if;
+  return null;
+exception when others then
+  return null; -- תקלה בהתראות לעולם לא תחסום הודעה בצ'אט
+end $$;
+revoke execute on function public.chat_push_notify() from public, anon, authenticated;
+revoke execute on function public.presence_touch() from public, anon, authenticated;
+create trigger push_notify after insert on public.family_chat for each row execute function public.chat_push_notify();

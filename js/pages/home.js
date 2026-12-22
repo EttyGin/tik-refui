@@ -10,6 +10,8 @@ import { DocChip } from './documents.js';
 import { pickEscort } from './calendar.js';
 import { useRecentActivity, describeAudit } from './dashboard.js';
 import { TESTS, testHistory } from './lookup.js';
+import { PinnedNotes, PinAdd } from '../notes.js';
+import { Gallery, galleryPhotos } from '../gallery.js';
 
 export const APPT_KINDS = ['doctor_appt', 'treatment', 'blood_test', 'pet_ct', 'ct', 'followup', 'private'];
 const inDays = d => { const n = daysBetween(todayISO(), d); return n === 0 ? 'היום' : n === 1 ? 'מחר' : n === 2 ? 'מחרתיים' : n > 0 ? `בעוד ${n} ימים` : n === -1 ? 'אתמול' : `לפני ${-n} ימים`; };
@@ -154,10 +156,11 @@ export function Home() {
   return html`<div class="home">
     <header class="hero">
       <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        ${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}</div></div>
+        <div class="hero-chips">${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}<${PinAdd} /></div></div></div>
     </header>
     ${blood && html`<div class=${'blood-due' + (blood.passed ? '' : ' soon')} role="status"><span>🩸 <b>${blood.passed ? 'עבר חודש מבדיקות הדם האחרונות' : `לקבוע בדיקות דם ל־${fmtDate(blood.target)}`}</b> (${blood.passed ? '' : 'הקודמת: '}${fmtDate(blood.last)})</span>
       ${s.can('write') && html`<button class="btn small primary" onClick=${() => editRecord('tasks', null, { defaults: { title: 'בדיקות דם', kind: 'blood_test', due_date: blood.passed ? null : blood.target } })}>לקבוע</button>`}</div>`}
+    <${PinnedNotes} />
     <div class="home-cards"><${NextAppointment} /><${NextTask} /></div>
     <nav class="tiles" aria-label="נושאים">
       ${full && html`<${Tile} i=${0} icon="💊" title="תרופות" color="t-blue" sub=${`${nowN} לוקח עכשיו`} onClick=${() => openModal('💊 תרופות', html`<${MedsBody} />`, { wide: true })} />`}
@@ -165,8 +168,10 @@ export function Home() {
         onClick=${() => openModal('🛒 רשימת קניות – תרופות שנגמרו', html`<${ShoppingList} />`, { wide: true })} />
       ${full && html`<${Tile} i=${2} icon="🧪" title="בדיקות" color="t-purple" sub=${res[0] ? `${res[0].t.label} · ${fmtDate(res[0].g.date)}` : 'תוצאות אחרונות'} onClick=${() => openModal('🧪 תוצאות בדיקות אחרונות', html`<${ResultsBody} />`, { wide: true })} />`}
       ${full && html`<${Tile} i=${3} icon="🔔" title="עדכונים" color="t-yellow" sub=${upd[0] ? fmtDateTime(upd[0].at) : 'מה חדש בתיק'} onClick=${() => openModal('🔔 עדכונים אחרונים', html`<${UpdatesBody} />`, { wide: true })} />`}
-      <${Tile} i=${4} icon="📋" title="פרטים כלליים" color="t-navy" sub="אבחנה, טיפולים, רופאים" href="#/details" />
-      <${Tile} i=${5} icon="💬" title="צ'אט משפחתי" color="t-pink" sub="לשאול ולעדכן את כולם" href="#/chat" />
+      ${full && html`<${Tile} i=${4} icon="🖼️" title="גלריה" color="t-coral" sub=${`${galleryPhotos().length} תמונות`} onClick=${() => openModal('🖼️ גלריה', html`<${Gallery} />`, { wide: true })} />`}
+      <${Tile} i=${5} icon="📋" title="פרטים כלליים" color="t-navy" sub="אבחנה, טיפולים, רופאים" href="#/details" />
+      <${Tile} i=${6} icon="💬" title="צ'אט משפחתי" color="t-pink" sub="לשאול ולעדכן את כולם" href="#/chat" />
+      <${Tile} i=${7} icon="🙂" title="אזור אישי" color="t-teal" sub="תמונה, פתק והתראות" href="#/me" />
     </nav>
   </div>`;
 }
