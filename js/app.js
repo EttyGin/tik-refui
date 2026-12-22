@@ -26,6 +26,7 @@ import { startShopping } from './shopping.js';
 import { AiOpinions, startAi } from './ai.js';
 import { startPeople, goOffline, PresencePill, Avatar } from './people.js';
 import { startNotes } from './notes.js';
+import { startGallery } from './gallery.js';
 import { startPush, stopPush } from './push.js';
 import { Me } from './pages/me.js';
 import { Review, pendingItems } from './pages/review.js';
@@ -180,6 +181,7 @@ function App() {
         startAi();
         startPeople();
         startNotes();
+        startGallery();
         startPush();
         if (alive) setState({ phase: 'app' });
       } catch (e) {

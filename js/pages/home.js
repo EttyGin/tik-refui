@@ -11,7 +11,7 @@ import { pickEscort } from './calendar.js';
 import { useRecentActivity, describeAudit } from './dashboard.js';
 import { TESTS, testHistory } from './lookup.js';
 import { PinnedNotes, PinAdd } from '../notes.js';
-import { Gallery, galleryPhotos } from '../gallery.js';
+import { Gallery, galleryPhotos, useNewPhotos } from '../gallery.js';
 
 export const APPT_KINDS = ['doctor_appt', 'treatment', 'blood_test', 'pet_ct', 'ct', 'followup', 'private'];
 const inDays = d => { const n = daysBetween(todayISO(), d); return n === 0 ? 'היום' : n === 1 ? 'מחר' : n === 2 ? 'מחרתיים' : n > 0 ? `בעוד ${n} ימים` : n === -1 ? 'אתמול' : `לפני ${-n} ימים`; };
@@ -146,6 +146,7 @@ const Tile = ({ icon: ic, title, sub, color, onClick, href, badge, i }) => {
 export function Home() {
   const s = useStore();
   const shop = useShopping();
+  const newPhotos = useNewPhotos();
   const pending = ['events', 'treatment_cycles', 'medications'].reduce((n, t) => n + s.rows(t).filter(r => r.verification && r.verification !== 'verified').length, 0);
   const full = s.can('read');
   const nowN = medsNow().length;
@@ -168,10 +169,8 @@ export function Home() {
         onClick=${() => openModal('🛒 רשימת קניות – תרופות שנגמרו', html`<${ShoppingList} />`, { wide: true })} />
       ${full && html`<${Tile} i=${2} icon="🧪" title="בדיקות" color="t-purple" sub=${res[0] ? `${res[0].t.label} · ${fmtDate(res[0].g.date)}` : 'תוצאות אחרונות'} onClick=${() => openModal('🧪 תוצאות בדיקות אחרונות', html`<${ResultsBody} />`, { wide: true })} />`}
       ${full && html`<${Tile} i=${3} icon="🔔" title="עדכונים" color="t-yellow" sub=${upd[0] ? fmtDateTime(upd[0].at) : 'מה חדש בתיק'} onClick=${() => openModal('🔔 עדכונים אחרונים', html`<${UpdatesBody} />`, { wide: true })} />`}
-      ${full && html`<${Tile} i=${4} icon="🖼️" title="גלריה" color="t-coral" sub=${`${galleryPhotos().length} תמונות`} onClick=${() => openModal('🖼️ גלריה', html`<${Gallery} />`, { wide: true })} />`}
-      <${Tile} i=${5} icon="📋" title="פרטים כלליים" color="t-navy" sub="אבחנה, טיפולים, רופאים" href="#/details" />
-      <${Tile} i=${6} icon="💬" title="צ'אט משפחתי" color="t-pink" sub="לשאול ולעדכן את כולם" href="#/chat" />
-      <${Tile} i=${7} icon="🙂" title="אזור אישי" color="t-teal" sub="תמונה, פתק והתראות" href="#/me" />
+      ${full && html`<${Tile} i=${4} icon="🖼️" title="גלריה" color="t-coral" sub=${newPhotos ? (newPhotos === 1 ? 'תמונה חדשה' : `${newPhotos} תמונות חדשות`) : `${galleryPhotos().length} תמונות`} badge=${newPhotos} onClick=${() => openModal('🖼️ גלריה', html`<${Gallery} />`, { wide: true })} />`}
+      <${Tile} i=${5} icon="🙂" title="אזור אישי" color="t-teal" sub="תמונה, פתק והתראות" href="#/me" />
     </nav>
   </div>`;
 }

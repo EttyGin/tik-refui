@@ -764,7 +764,7 @@ body::before { background: url(../images/watermark.svg) center 58% / min(78vw, 6
 .t-navy { --tint: #bccbe8; } .t-pink { --tint: #ffc0d8; } .t-coral { --tint: #ffc7ae; --accent: #e8703a; } .t-teal { --tint: #a9e6e2; --accent: #14918a; }
 .tile { background: linear-gradient(165deg, color-mix(in srgb, var(--tint) 35%, #fff) 0%, var(--tint) 100%); }
 .tile small { color: #33486b; }
-.home .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home .tiles:not(:has(.tile:nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 760px) { .home .tile { padding: .6rem .2rem .5rem; } .home .tile b { font-size: .88rem; } .home .tile small { font-size: .7rem; } }
 @media (min-width: 900px) { .home .tile { padding: .95rem .5rem .8rem; } .home .tile-ic { font-size: 2.2rem; } }
 
@@ -841,8 +841,7 @@ button.msg-quote { font: inherit; font-size: .9rem; display: grid; width: 100%; 
   .topbar > .top-title { flex: 0 1 auto; }
 }
 @media (min-width: 900px) {
-  .home .tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  .home:not(:has(.tile:nth-child(8))) .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .home .tile b { font-size: 1rem; } .home .tile small { font-size: .76rem; -webkit-line-clamp: 2; }
 }
 .filters .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .filters .seg button { white-space: nowrap; }

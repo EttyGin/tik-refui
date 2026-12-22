@@ -5,7 +5,7 @@ import { useState, useEffect, store, sb } from './lib.js';
 import { FIREBASE_WEB, FIREBASE_VAPID } from './config.js';
 
 const KEY = 'pushToken';
-const st = { status: 'off', listeners: new Set() }; // off | on | error
+const st = { status: 'off', allowed: null, listeners: new Set() }; // off | on | error
 let early = null, started = false, saving = null;
 const set = s => { st.status = s; st.listeners.forEach(f => f()); };
 export const inApp = () => !!(window.AppPush && window.AppPush.getToken);
@@ -13,7 +13,18 @@ export const webReady = () => !!(FIREBASE_WEB && FIREBASE_VAPID && 'Notification
 export function usePush() {
   const [, setN] = useState(0);
   useEffect(() => { const f = () => setN(n => n + 1); st.listeners.add(f); return () => st.listeners.delete(f); }, []);
-  return st.status;
+  return st;
+}
+// באפליקציה: האם ההתראות מאושרות בטלפון (null = גרסת אפליקציה בלי בדיקה כזו)
+export async function checkApp() {
+  if (!inApp()) return;
+  try { if (window.AppPush.enabled) { const v = await window.AppPush.enabled(); st.allowed = v === true || v === 'true'; } } catch (e) { console.warn('AppPush', e); }
+  try { const t = await window.AppPush.getToken(); if (t) register(t, 'android'); } catch (e) { console.warn('AppPush', e); }
+  st.listeners.forEach(f => f());
+}
+export async function askApp() {
+  try { await window.AppPush.askPermission(); } catch (e) { console.warn('AppPush', e); }
+  [1500, 5000, 12000].forEach(ms => setTimeout(checkApp, ms));
 }
 
 async function register(token, platform) {
@@ -44,7 +55,11 @@ export async function startPush() {
   if (started || !store.me) return;
   started = true;
   if (early) register(early, 'android');
-  if (inApp()) { try { register(await window.AppPush.getToken(), 'android'); } catch (e) { console.warn('AppPush', e); } return; }
+  if (inApp()) { // הטוקן ריק עד שהוא מוכן: בודקים כמה פעמים, בנוסף לאירוע apppush ובכל חזרה לאפליקציה
+    checkApp(); [3000, 10000, 30000].forEach(ms => setTimeout(checkApp, ms));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkApp(); });
+    return;
+  }
   if (!webReady()) return;
   enableWeb();
   // האישור עצמו מתבקש פעם אחת (reminders.js); ברגע שניתן, המכשיר נרשם

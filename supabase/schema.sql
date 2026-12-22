@@ -649,3 +649,19 @@ end $$;
 revoke execute on function public.chat_push_notify() from public, anon, authenticated;
 revoke execute on function public.presence_touch() from public, anon, authenticated;
 create trigger push_notify after insert on public.family_chat for each row execute function public.chat_push_notify();
+
+-- ---------- 15. gallery_seen: מתי כל משתמש פתח את הגלריה לאחרונה (v0.9.1). טבלה חדשה בלבד ----------
+create table public.gallery_seen (
+  email text primary key default public.my_email(),
+  seen_at timestamptz not null default now()
+);
+alter table public.gallery_seen enable row level security;
+create policy gseen_select on public.gallery_seen for select to authenticated using (email = public.my_email());
+create policy gseen_insert on public.gallery_seen for insert to authenticated with check (email = public.my_email() and public.can_read());
+create policy gseen_update on public.gallery_seen for update to authenticated using (email = public.my_email()) with check (email = public.my_email());
+-- הזמן נקבע תמיד בשרת
+create or replace function public.gallery_seen_touch() returns trigger language plpgsql set search_path = public as $$
+begin new.seen_at := now(); return new; end $$;
+revoke execute on function public.gallery_seen_touch() from public, anon, authenticated;
+create trigger touch before insert or update on public.gallery_seen for each row execute function public.gallery_seen_touch();
+alter publication supabase_realtime add table public.gallery_seen;
