@@ -84,15 +84,22 @@ function NoteView({ id }) {
   return html`<div class=${'note-full n-' + n.color}>${img && html`<img src=${img} alt="" />`}<p class="pre">${n.body}</p>
     <div class="note-by"><${Avatar} email=${n.email} size=${28} /> ${store.userName(n.email)} · ${fmtDate(n.updated_at)} ${fmtTime(n.updated_at)}</div></div>`;
 }
+function AllNotes() {
+  const notes = useNotes();
+  return html`<div class="sheet">${notes.map(n => html`<${NoteView} key=${n.id} id=${n.id} />`)}</div>`;
+}
+// בצד הכותרת: עד שני פתקים קטנים, והשאר מאחורי "עוד"
+const SIDE = 2;
 export function PinnedNotes() {
   usePeople();
   const notes = useNotes();
   if (!notes.length) return null;
   return html`<section class="pins" aria-label="פתקים נעוצים">
-    ${notes.map(n => { const img = familyUrl(n.image_path); return html`<button type="button" key=${n.id} class=${'pin n-' + n.color}
+    ${notes.slice(0, SIDE).map(n => { const img = familyUrl(n.image_path); return html`<button type="button" key=${n.id} class=${'pin n-' + n.color}
         onClick=${() => n.email === store.me.email ? editNote() : openModal('📌 פתק מ' + store.userName(n.email), html`<${NoteView} id=${n.id} />`)}>
         <i class="nail" aria-hidden="true">📌</i>${img && html`<img src=${img} alt="" />`}
         <span class="pin-t"><b>${n.body || '🖼️'}</b><small>${store.userName(n.email)}</small></span></button>`; })}
+    ${notes.length > SIDE && html`<button type="button" class="pins-more" onClick=${() => openModal('📌 כל הפתקים', html`<${AllNotes} />`)}>עוד ${notes.length - SIDE === 1 ? 'פתק' : `${notes.length - SIDE} פתקים`}</button>`}
   </section>`;
 }
 // כפתור קטן בכותרת, רק למי שעוד אין לו פתק
