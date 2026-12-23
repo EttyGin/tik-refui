@@ -675,3 +675,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.last_visits() from public, anon;
 grant execute on function public.last_visits() to authenticated;
+
+-- ---------- 17. remind_visits (v0.9.6): המנהל בוחר לכל משתמש אם יופיע בקובייה "לא ביקרו באתר" ----------
+alter table public.allowed_emails add column if not exists remind_visits boolean not null default true;
+create or replace function public.last_visits() returns table(email text, last_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select a.email, greatest((select max(l.at) from login_log l where l.email = a.email), (select p.last_active_at from user_presence p where p.email = a.email))
+  from allowed_emails a where a.active and a.remind_visits and public.my_role() is not null
+$$;

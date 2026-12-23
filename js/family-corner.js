@@ -49,8 +49,11 @@ export function MissingVisitors() {
     document.addEventListener('visibilitychange', vis);
     return () => { listeners.delete(f); document.removeEventListener('visibilitychange', vis); };
   }, []);
+  // המנהל קובע לכל משתמש אם להציג אותו כאן (בני משפחה והרשאות). שינוי נטען מחדש מיד
+  const off = store.users.filter(u => u.remind_visits === false).map(u => u.email).sort().join();
+  useEffect(() => { load(); }, [off]);
   if (!visits) return null;
-  const list = visits.filter(v => v.email !== store.me.email).map(v => {
+  const list = visits.filter(v => v.email !== store.me.email && !off.split(',').includes(v.email)).map(v => {
     const p = people.presence.get(v.email); // נוכחות מתעדכנת בזמן אמת: מי שנכנס יורד מיד מהרשימה
     const at = Math.max(v.last_at ? +new Date(v.last_at) : 0, p ? +new Date(p.last_active_at) : 0);
     return { email: v.email, days: at ? Math.floor((Date.now() - at) / 864e5) : 0, at };
@@ -58,6 +61,6 @@ export function MissingVisitors() {
   return html`<section class=${'missing' + (list.length ? '' : ' all')}>
     ${list.length ? html`<div class="missing-h"><b>💙 מחכים לכם כאן, למען אבא</b><small>לא ביקרו באתר בארבעת הימים האחרונים:</small></div>
       <ul>${list.map(v => html`<li key=${v.email}><${Avatar} email=${v.email} size=${34} /><span>${store.userName(v.email)}<small>${ago(v.days)}</small></span></li>`)}</ul>`
-    : html`<b>💙 כל המשפחה נכנסה בארבעת הימים האחרונים. תזכו למצוות!</b>`}
+    : html`<b>💙 תודה לכל מי שנכנס לאתר למען אבא. תזכו למצוות!</b>`}
   </section>`;
 }

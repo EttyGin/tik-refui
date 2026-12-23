@@ -54,6 +54,13 @@ export function Family() {
     if (error) { toast(/מנהל פעיל/.test(error.message) ? 'חייב להישאר לפחות מנהל פעיל אחד' : errText(error), 'err'); return; }
     store.applyRow('allowed_emails', data); toast(data.active ? 'הגישה הוחזרה' : 'הגישה בוטלה');
   }
+  async function toggleRemind(u, box) {
+    const on = box.checked;
+    const { data, error } = await sb.from('allowed_emails').update({ remind_visits: on }).eq('email', u.email).select().single();
+    if (error) { toast(errText(error), 'err'); box.checked = !on; return; }
+    const name = data.display_name || data.email;
+    store.applyRow('allowed_emails', data); toast(on ? `נשמר: ${name} – להציג בקובייה` : `נשמר: ${name} – לא להציג בקובייה`);
+  }
   return html`
   <${PageHead} title="בני משפחה והרשאות" sub="רק כתובות Gmail שברשימה יכולות להיכנס. כולם רואים את אותו תיק.">
     ${admin && html`<button class="btn primary" onClick=${() => openModal('הוספת בן משפחה', html`<${UserForm} />`)}>＋ הוספת כתובת מורשית</button>`}
@@ -65,6 +72,8 @@ export function Family() {
     <p dir="ltr" class="muted ltr">${u.email}</p>
     <small class="muted">${u.active ? 'גישה פעילה' : '⛔ הגישה בוטלה'} · נוסף ${fmtDate(u.created_at)}${u.added_by ? ' ע״י ' + store.userName(u.added_by) : ''}</small>
     <small>משימות פתוחות באחריותו: ${tasksOf(u.email)} · ליווה את אבא: ${escortOf(u) ? html`<button type="button" class="link" onClick=${() => showEscort(escortOf(u))}>${escortOf(u).dates.length} פעמים – מתי?</button>` : '0 פעמים'}</small>
+    ${admin && u.active && html`<label class="check"><input type="checkbox" checked=${u.remind_visits !== false} onChange=${e => toggleRemind(u, e.target)} />
+      <span>להציג בקובייה "לא ביקרו באתר" אחרי ארבעה ימים בלי כניסה</span></label>`}
     ${admin && html`<div class="form-actions"><button class="btn small" onClick=${() => openModal('עריכת הרשאה', html`<${UserForm} user=${u} />`)}>✎ עריכה</button>
       <button class="btn small" onClick=${() => toggle(u)}>${u.active ? '⛔ ביטול גישה' : '↩ החזרת גישה'}</button>
       <button class="btn small" onClick=${() => inviteText(u)}>✉ הודעת הזמנה</button></div>`}
