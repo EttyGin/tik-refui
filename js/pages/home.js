@@ -6,8 +6,8 @@ import { upcomingTasks, OPEN_STATUSES, bloodTestDue, isNotice, activeNotices } f
 import { TASK_KINDS, icon } from '../schema.js';
 import { refLabel, editRecord, personName, openModal, closeModal } from '../components.js';
 import { ShoppingList, useShopping, addToShopping } from '../shopping.js';
-import { DocChip } from './documents.js';
-import { pickEscort } from './calendar.js';
+import { DocChip, apptDocs, uploadForAppt } from './documents.js';
+import { pickEscort, apptArrived } from './calendar.js';
 import { useRecentActivity, describeAudit } from './dashboard.js';
 import { TESTS, testHistory } from './lookup.js';
 import { HonorQuote, MissingVisitors } from '../family-corner.js';
@@ -37,9 +37,20 @@ function ApptCard({ t, first }) {
         ${place && html`<span class="ap-line">📍 ${place}</span>`}</span></button>
     ${prep.length > 0 && html`<details class="ap-more"><summary>📝 מה צריך להכין</summary><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></details>`}
     ${first && t.doctor_request && html`<details class="ap-more"><summary>🩺 מה הרופא ביקש</summary><p class="pre">${t.doctor_request}</p>${doc && html`<${DocChip} d=${doc} small />`}</details>`}
+    ${store.can('write') && apptArrived(t) && html`<button type="button" class="btn small" onClick=${() => uploadForAppt(t)}>📎 העלאת מסמכים מהתור</button>`}
     <button type="button" class=${'ap-escort' + (t.escort ? '' : ' none')} onClick=${() => pickEscort(t)}>
       <span>🤝 ${t.escort ? html`מלווה: <b>${personName(t.escort)}</b>` : 'עוד לא נקבע מלווה'}</span><u>${t.escort ? 'שינוי' : 'מי ילווה?'}</u></button>
   </article>`;
+}
+// תורים מהשבוע האחרון: כאן מעלים את מה שקיבלנו מהרופא, בלי לעבור למסך המסמכים
+function RecentAppts({ shown }) {
+  if (!store.can('write')) return null;
+  const list = store.rows('tasks').filter(t => APPT_KINDS.includes(t.kind) && apptArrived(t) && daysBetween(taskDate(t), todayISO()) <= 7 && !shown.includes(t))
+    .sort((a, b) => b.start_at.localeCompare(a.start_at)).slice(0, 2);
+  return list.map(t => { const docs = apptDocs(t); return html`<div class="ap-past" key=${t.id}>
+    <button type="button" class="ap-past-t" title="לפרטי התור" onClick=${() => editRecord('tasks', t)}><small>${inDays(taskDate(t))}</small><b>${t.title}</b></button>
+    <button type="button" class=${'btn small' + (docs.length ? '' : ' primary')} onClick=${() => uploadForAppt(t)}>${docs.length ? '＋ עוד מסמך' : '📎 העלאת מסמכים מהתור'}</button>
+    ${docs.length > 0 && html`<div class="doc-chips">${docs.map(d => html`<${DocChip} key=${d.id} d=${d} small />`)}</div>`}</div>`; });
 }
 function Appointments() {
   const list = upcomingTasks(APPT_KINDS).slice(0, 3);
@@ -48,6 +59,7 @@ function Appointments() {
     <div class="appts-head"><h2>📅 התורים הקרובים</h2><a href="#/calendar">כל התורים</a>${open > 0 && html`<a href="#/calendar/tasks">משימות (${open})</a>`}</div>
     ${list.length ? html`<div class=${'appts-grid n' + list.length}>${list.map((t, i) => html`<${ApptCard} key=${t.id} t=${t} first=${i === 0} />`)}</div>`
       : html`<p class="appts-none">אין תור קרוב ביומן</p>`}
+    <${RecentAppts} shown=${list} />
   </section>`;
 }
 const openTasks = () => store.rows('tasks').filter(t => OPEN_STATUSES.includes(t.status) && !isNotice(t) && !(t.start_at && APPT_KINDS.includes(t.kind)));

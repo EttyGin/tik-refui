@@ -138,7 +138,7 @@ export function RecordForm({ table, row, defaults = {}, onSaved, extra, hide = [
   return html`<form class="record-form" onSubmit=${submit}>
     ${hadDraft.current && html`<div class="note warn">שוחזרה טיוטה שלא נשמרה. <button type="button" class="link" onClick=${() => { localStorage.removeItem(draftKey); hadDraft.current = false; setV(() => { const x = {}; def.fields.forEach(f => x[f.k] = defaults[f.k] ?? f.def ?? null); return x; }); }}>להתחיל מחדש</button></div>`}
     <div class="form-grid">
-      ${def.fields.filter(f => !hide.includes(f.k)).map(f => html`<div class=${f.type === 'textarea' ? 'span2' : ''}><${Field} f=${f} value=${v[f.k]} onInput=${val => set(f.k, val)} /></div>`)}
+      ${def.fields.filter(f => !hide.includes(f.k) && (!f.when || f.when(v))).map(f => html`<div class=${f.type === 'textarea' ? 'span2' : ''}><${Field} f=${f} value=${v[f.k]} onInput=${val => set(f.k, val)} /></div>`)}
     </div>
     ${extra}
     <div class="form-actions sticky">

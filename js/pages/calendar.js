@@ -3,7 +3,7 @@ import { TASK_KINDS, TASK_STATUS, label, icon } from '../schema.js';
 import { PageHead, AddBtn, editRecord, Empty, Search, refLabel, showConflict, openModal, closeModal, personName, familyNames } from '../components.js';
 import { ConflictError } from '../lib.js';
 import { OPEN_STATUSES, isNotice } from '../derive.js';
-import { DocChip } from './documents.js';
+import { DocChip, apptDocs, uploadForAppt } from './documents.js';
 
 // המסמכים שמהם נובעת המשימה: המסמך שסומן במפורש, ואם אין — המסמכים של האירוע שממנו היא נובעת
 function taskDocs(t) {
@@ -14,6 +14,8 @@ function taskDocs(t) {
   return out;
 }
 
+// תור שהגיע זמנו: אפשר להעלות ממנו מסמכים
+export const apptArrived = t => NEEDS_ESCORT.includes(t.kind) && t.status !== 'cancelled' && !!t.start_at && taskDate(t) <= todayISO();
 const addAt = date => editRecord('tasks', null, { defaults: { start_at: date ? new Date(date + 'T09:00').toISOString() : null, status: date ? 'scheduled' : 'pending' } });
 
 async function setStatus(t, status) {
@@ -45,6 +47,7 @@ export const pickEscort = t => openModal('🤝 מי ילווה את אבא?', ht
 function TaskCard({ t, showDate = true }) {
   const late = OPEN_STATUSES.includes(t.status) && !isNotice(t) && taskDate(t) && taskDate(t) < todayISO();
   const docs = taskDocs(t);
+  const mine = apptDocs(t);
   return html`<li class=${'task st-' + t.status + (late ? ' late' : '')}>
     <span class="ri-icon">${icon(TASK_KINDS, t.kind)}</span>
     <div class="ri-main" onClick=${() => editRecord('tasks', t)}>
@@ -56,6 +59,8 @@ function TaskCard({ t, showDate = true }) {
         ${t.needs_prep && html`<span class="badge v-uncertain">נדרשת הכנה</span>`} ${late && html`<span class="badge v-conflicting">באיחור</span>`}</small>
       ${t.doctor_request && html`<div class="task-request"><b>🩺 הרופא ביקש:</b>${'\n'}${t.doctor_request}</div>`}
       ${docs.length > 0 && html`<div class="task-docs"><span class="muted small">📄 לפי המסמך:</span> ${docs.map(d => html`<${DocChip} d=${d} small />`)}</div>`}
+      ${mine.length > 0 && html`<div class="task-docs"><span class="muted small">📎 מהתור:</span> ${mine.map(d => html`<${DocChip} key=${d.id} d=${d} small />`)}</div>`}
+      ${store.can('write') && apptArrived(t) && html`<div class="task-docs"><button type="button" class="btn small" onClick=${e => { e.stopPropagation(); uploadForAppt(t); }}>📎 העלאת מסמכים מהתור</button></div>`}
     </div>
     ${store.can('write') && html`<select class=${'status-sel st-' + t.status} value=${t.status} onChange=${e => setStatus(t, e.target.value)} aria-label="סטטוס">${TASK_STATUS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>`}
     ${!store.can('write') && html`<span class="badge">${label(TASK_STATUS, t.status)}</span>`}

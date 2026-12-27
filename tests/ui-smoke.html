@@ -69,6 +69,10 @@ put('tasks', { title: 'לקבוע בדיקה לדוגמה', kind: 'schedule', st
 put('tasks', { title: 'תוצאות לדוגמה', kind: 'results', status: 'pending', start_at: iso(-3), remind_days: [0] });
 put('tasks', { title: 'PET-CT לדוגמה', kind: 'pet_ct', status: 'scheduled', start_at: iso(14), remind_days: [1] });
 put('tasks', { title: 'אקו לב לדוגמה עם כותרת ארוכה במיוחד', kind: 'followup', status: 'scheduled', start_at: iso(20), escort: 'brother@example.com', remind_days: [1] });
+const past = put('tasks', { title: 'רופא שיניים לדוגמה (היה אתמול)', kind: 'doctor_appt', status: 'done', start_at: iso(-1), doctor_id: onc.id, institution_id: inst.id, remind_days: [1] });
+put('tasks', { title: 'תור שהיה לפני שלושה ימים', kind: 'followup', status: 'scheduled', start_at: iso(-3), remind_days: [1] });
+put('documents', { title: 'הצעת מחיר לדוגמה', doc_date: d(-1), category: 'אחר', category_detail: 'תוצאות בדיקת שיניים', task_id: past.id, storage_path: 'test/q.jpg', file_name: 'q.jpg', mime_type: 'image/jpeg', size_bytes: 90000, sha256: 'q' });
+for (let i = 1; i < 9; i++) put('documents', { title: 'מסמך ישן מספר ' + i + ' עם שם ארוך מאוד כדי לבדוק איך השורה נשברת בטלפון ולא גולשת', doc_date: d(-i * 40), category: i % 2 ? 'בדיקות דם' : null, storage_path: 'test/o' + i, file_name: 'o.pdf', mime_type: 'application/pdf', size_bytes: 50000, sha256: 'o' + i });
 put('tasks', { title: 'תור רביעי', kind: 'doctor_appt', status: 'scheduled', start_at: iso(36), remind_days: [1] });
 put('tasks', { title: 'מידע חשוב לדוגמה: מה עושים במחלה חריפה', kind: 'notice', status: 'pending', all_day: true, due_date: d(40), doctor_request: 'טקסט ההנחיה המלא לדוגמה', remind_days: [40] });
 put('tasks', { title: 'מידע שפג תוקפו', kind: 'notice', status: 'pending', all_day: true, due_date: d(-2), remind_days: [] });

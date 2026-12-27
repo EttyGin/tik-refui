@@ -683,3 +683,8 @@ language sql stable security definer set search_path = public as $$
   select a.email, greatest((select max(l.at) from login_log l where l.email = a.email), (select p.last_active_at from user_presence p where p.email = a.email))
   from allowed_emails a where a.active and a.remind_visits and public.my_role() is not null
 $$;
+
+-- ---------- 18. documents.task_id, documents.category_detail (v0.9.7): מסמך שהועלה מתוך תור, ופירוט חופשי כשסוג המסמך הוא "אחר" ----------
+alter table public.documents add column if not exists task_id uuid references public.tasks(id);
+alter table public.documents add column if not exists category_detail text;
+create index if not exists documents_task_idx on public.documents (task_id);

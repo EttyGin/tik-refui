@@ -243,6 +243,7 @@ export const TABLES = {
       { k: 'title', label: 'כותרת', type: 'text', required: true },
       { k: 'doc_date', label: 'תאריך המסמך', type: 'date' },
       { k: 'category', label: 'קטגוריה', type: 'select', options: DOC_CATEGORIES },
+      { k: 'category_detail', label: 'מה זה בדיוק?', type: 'text', when: v => v.category === 'אחר' },
       { k: 'doctor_id', label: 'רופא', type: 'ref', ref: 'doctors' },
       { k: 'institution_id', label: 'מוסד רפואי', type: 'ref', ref: 'institutions' },
       { k: 'event_id', label: 'שייך לאירוע בציר הזמן', type: 'ref', ref: 'events' },
