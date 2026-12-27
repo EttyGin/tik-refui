@@ -3,6 +3,7 @@ import { PageHead, editRecord, deleteRecord, Empty, Search, openModal, closeModa
 import { offerEscorts } from '../escorts.js';
 
 import { ReactionBar, ReactionCount, recordView } from '../reactions.js';
+import { Comments, CommentCount } from '../comments.js';
 const BUCKET = 'memories';
 
 // ---------- קישורים חתומים לתמונות (נשמרים בזיכרון כדי לא לבקש שוב) ----------
@@ -364,6 +365,7 @@ export function PhotoViewer({ list, start }) {
     ${m.caption && html`<p class="viewer-caption pre">${m.caption}</p>`}
     ${m.id && html`<${ReactionBar} id=${m.id} />`}
     <p class="muted small">${byLine(m)}${m.event_id ? html` · 🔗 <a href=${'#/timeline/' + m.event_id} onClick=${closeModal}>${refLabel('events', m.event_id)}</a>` : ''} · ${i + 1} מתוך ${list.length}</p>
+    ${m.id && html`<${Comments} key=${'c' + m.id} id=${m.id} />`}
     <div class="form-actions">
       ${store.can('write') && html`<button class="btn small" onClick=${() => editMemory(m)}>✎ עריכת כיתוב ותאריך</button>`}
       ${m.storage_path && html`<button class="btn small" onClick=${() => openFile(m, true)}>⬇ הורדה</button>`}
@@ -378,6 +380,7 @@ function WritingView({ m }) {
     ${m.body && html`<div class="writing-body pre">${m.body}</div>`}
     <${ReactionBar} id=${m.id} />
     ${m.storage_path && html`<p><button class="btn small" onClick=${() => openFile(m)}>📎 פתיחת הקובץ המצורף (${m.file_name})</button></p>`}
+    <${Comments} id=${m.id} />
     <div class="form-actions">
       ${store.can('write') && html`<button class="btn small" onClick=${() => editMemory(m)}>✎ עריכה</button>`}
       ${store.can('write') && html`<button class="btn small" onClick=${() => deleteRecord('memories', m, m.title || 'הכתבה')}>🗑 העברה לסל</button>`}
@@ -448,14 +451,14 @@ export function Album() {
     <div class="album-grid">${g.items.map(m => isMedia(m)
       ? html`<figure class="album-photo" onClick=${() => openModal(mediaTitle(m), html`<${PhotoViewer} list=${photoIds} start=${photoIds.indexOf(m.id)} />`, { wide: true })}>
           <div class="album-thumb"><${Thumb} m=${m} url=${url} /></div>
-          <figcaption>${m.caption ? html`<span class="cap">${m.caption}</span>` : html`<span class="muted small">אין כיתוב</span>`}<small class="muted">${byLine(m)} <${ReactionCount} id=${m.id} /></small></figcaption>
+          <figcaption>${m.caption ? html`<span class="cap">${m.caption}</span>` : html`<span class="muted small">אין כיתוב</span>`}<small class="muted">${byLine(m)} <${ReactionCount} id=${m.id} /><${CommentCount} id=${m.id} /></small></figcaption>
         </figure>`
       : html`<article class="album-writing" onClick=${() => openModal(m.title || 'כתבה', html`<${WritingView} m=${m} />`, { wide: true })}>
           <span class="badge">✍ ${m.storage_path && !m.body ? 'קובץ מצורף' : 'כתבה'}</span>
           <h3>${m.title || 'ללא כותרת'}</h3>
           <small class="muted">${byLine(m)}</small>
           ${m.body && html`<p class="excerpt">${m.body.slice(0, 220)}${m.body.length > 220 ? '…' : ''}</p>`}
-          <span class="link small">המשך קריאה ← <${ReactionCount} id=${m.id} /></span>
+          <span class="link small">המשך קריאה ← <${ReactionCount} id=${m.id} /><${CommentCount} id=${m.id} /></span>
         </article>`)}</div></section>`)
     : html`<${Empty}>${all.length ? 'לא נמצא מה שחיפשת' : 'עדיין אין כאן כלום. אפשר להוסיף תמונות מהתקופה, ולכתוב או להדביק כתבות, טורים ומכתבים של בני המשפחה.'}</${Empty}>`}`;
 }

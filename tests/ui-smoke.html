@@ -33,6 +33,7 @@ import { Shell, NAV } from '../js/app.js';
 import { _peopleDebug } from '../js/people.js';
 import { _notesDebug } from '../js/notes.js';
 import { _visitsDebug, QUOTES } from '../js/family-corner.js';
+import { _commentsDebug } from '../js/comments.js';
 import { _galleryDebug } from '../js/gallery.js';
 import { _chatDebug } from '../js/pages/chat.js';
 import { treatmentStats, bloodTestDue } from '../js/derive.js';
@@ -95,7 +96,12 @@ put('memories', { kind: 'photo', caption: 'חדשה של אח', storage_path: 't
 put('memories', { kind: 'photo', caption: 'חדשה שלי', storage_path: 'test/n2.jpg', mime_type: 'image/jpeg', created_at: new Date().toISOString() });
 store.users.push({ email: 'sis@example.com', display_name: 'אחות (מדומה)', role: 'member', active: true, created_at: iso(-39) });
 _visitsDebug.set([{ email: 'tester@example.com', last_at: ago(1) }, { email: 'brother@example.com', last_at: ago(1) }, { email: 'mom@example.com', last_at: ago(60 * 24 * 9) }, { email: 'sis@example.com', last_at: ago(60 * 24 * 16) }]);
-window.__dbg = { visits: _visitsDebug, QUOTES, gallery: _galleryDebug, people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
+const wr = store.rows('memories').find(m => m.kind === 'writing'), ph = store.rows('memories').find(m => m.kind === 'photo');
+Object.assign(_commentsDebug.st, { started: true, rows: [
+  { id: 'c1', memory_id: wr.id, email: 'mom@example.com', body: 'איזו כתיבה מענגת!', created_at: ago(90) },
+  { id: 'c2', memory_id: wr.id, email: 'tester@example.com', body: 'תודה רבה\nשורה שנייה', created_at: ago(30) },
+  { id: 'c3', memory_id: ph.id, email: 'brother@example.com', body: 'תמונה יפה '.repeat(20), created_at: ago(20) }] });
+window.__dbg = { comments: _commentsDebug, visits: _visitsDebug, QUOTES, gallery: _galleryDebug, people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
 store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
 
 // שמירה בזיכרון בלבד

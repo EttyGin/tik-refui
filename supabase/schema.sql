@@ -688,3 +688,22 @@ $$;
 alter table public.documents add column if not exists task_id uuid references public.tasks(id);
 alter table public.documents add column if not exists category_detail text;
 create index if not exists documents_task_idx on public.documents (task_id);
+
+-- ---------- 19. memory_comments (v0.9.8): תגובות כתובות על תמונות, סרטונים וכתבות. כולם כותבים; מוחק – הכותב או מנהל ----------
+create table public.memory_comments (
+  id uuid primary key default gen_random_uuid(),
+  memory_id uuid not null references public.memories(id) on delete cascade,
+  email text not null default public.my_email(),
+  body text not null check (char_length(btrim(body)) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index memory_comments_memory_idx on public.memory_comments (memory_id, created_at);
+alter table public.memory_comments enable row level security;
+create policy mcomm_select on public.memory_comments for select to authenticated using (public.my_role() is not null);
+create policy mcomm_insert on public.memory_comments for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
+create policy mcomm_delete on public.memory_comments for delete to authenticated using ((email = public.my_email() and public.my_role() is not null) or public.is_admin());
+revoke all on public.memory_comments from anon;
+revoke all on public.memory_comments from authenticated;
+grant select, delete on public.memory_comments to authenticated;
+grant insert (id, memory_id, body) on public.memory_comments to authenticated;
+alter publication supabase_realtime add table public.memory_comments;

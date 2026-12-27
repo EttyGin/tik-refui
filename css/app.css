@@ -549,6 +549,12 @@ h1, h2 { color: var(--navy); }
 .react-btn.on span { color: var(--primary); font-weight: 700; }
 .react-btn:hover { border-color: var(--primary-2); }
 .react-who { flex-basis: 100%; color: var(--muted); }
+.cms { border-top: 1px solid #d6e5f6; padding-top: .6rem; display: grid; gap: .6rem; } .cms h3 { margin: 0; font-size: 1.05rem; color: var(--navy); }
+.cms ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.cm { display: flex; gap: .55rem; align-items: flex-start; } .cm-b { flex: 1; min-width: 0; background: #f3f8fe; border-radius: 14px; padding: .45rem .8rem; }
+.cm-h { display: flex; flex-wrap: wrap; gap: .1rem .6rem; align-items: baseline; } .cm-h small { color: var(--muted); font-size: .8rem; } .cm-b p { margin: .1rem 0 0; overflow-wrap: anywhere; line-height: 1.5; }
+.cm-ask { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .3rem; font-size: .9rem; } .cm-del { font-size: .8rem; }
+.cm-form { display: flex; gap: .5rem; align-items: flex-end; } .cm-form textarea { flex: 1; min-width: 0; font: inherit; }
 .react-count { white-space: nowrap; font-size: .85rem; margin-inline-start: .3rem; }
 .act-top { padding: .8rem 1rem; } .act-top summary { cursor: pointer; }
 
