@@ -3,10 +3,10 @@
 import { sb, store } from './lib.js';
 
 const GAP = 20 * 60 * 1000;
-function device() {
+export function device() {
   const ua = navigator.userAgent;
   const kind = /iPhone|iPad/.test(ua) ? 'אייפון' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'טלפון אנדרואיד' : 'טאבלט') : /Windows/.test(ua) ? 'מחשב Windows' : /Mac/.test(ua) ? 'מחשב Mac' : 'מכשיר אחר';
-  const app = matchMedia('(display-mode: standalone)').matches ? 'אפליקציה מותקנת' : 'דפדפן';
+  const app = window.AppPush ? 'אפליקציית אנדרואיד' : matchMedia('(display-mode: standalone)').matches ? 'אפליקציה מותקנת' : 'דפדפן';
   return `${kind} · ${app}`;
 }
 async function logVisit() {

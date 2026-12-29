@@ -21,25 +21,27 @@ const short = (s, n = 110) => { s = (s || '').replace(/\s+/g, ' ').trim(); retur
 const lines = s => (s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
 
 // ---------- 1. התורים הקרובים: שלושה כרטיסים, הקרוב ביותר גדול ובולט ----------
+// כל סוג תור מקבל גוון משלו, כדי שיהיה קל להבחין
+const KIND_HUE = { doctor_appt: 212, private: 212, treatment: 268, blood_test: 350, pet_ct: 186, ct: 186, followup: 28 };
 function ApptCard({ t, first }) {
   const d = taskDate(t); const day = new Date(d + 'T12:00:00');
   const doc = store.get('documents', t.source_document_id);
   const prep = [...lines(t.prep_instructions), ...lines(t.bring_documents).map(x => 'להביא: ' + x)];
   const doctor = t.doctor_id && refLabel('doctors', t.doctor_id);
   const place = t.location || (t.institution_id && refLabel('institutions', t.institution_id));
-  return html`<article class=${'ap' + (first ? ' first' : '')}>
+  return html`<article class=${'ap' + (first ? ' first' : '')} style=${'--h:' + (KIND_HUE[t.kind] || 212)}>
     <button type="button" class="ap-main" title="לפרטי התור" onClick=${() => editRecord('tasks', t)}>
-      <span class="ap-date"><small>${dayName(d)}</small><b>${day.getDate()}</b><small>${HEB_MONTHS[day.getMonth()]}</small></span>
-      <span class="ap-info"><span class="ap-in">${first ? 'התור הבא · ' : ''}${inDays(d)}</span>
-        <b class="ap-title">${t.title}</b>
-        <span class="ap-line">🕘 ${t.all_day ? 'השעה עוד לא ידועה' : html`<b>${fmtTime(t.start_at)}</b>`}</span>
-        ${doctor && !t.title.includes(doctor) && html`<span class="ap-line">👨‍⚕️ ${doctor}</span>`}
-        ${place && html`<span class="ap-line">📍 ${place}</span>`}</span></button>
-    ${prep.length > 0 && html`<details class="ap-more"><summary>📝 מה צריך להכין</summary><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></details>`}
-    ${first && t.doctor_request && html`<details class="ap-more"><summary>🩺 מה הרופא ביקש</summary><p class="pre">${t.doctor_request}</p>${doc && html`<${DocChip} d=${doc} small />`}</details>`}
+      <span class="ap-top"><span class="ap-date"><small>${HEB_MONTHS[day.getMonth()]}</small><b>${day.getDate()}</b></span>
+        <span class="ap-when"><b>${inDays(d)}</b><small>${dayName(d)}</small><small class="ap-time">${t.all_day ? 'שעה לא ידועה' : fmtTime(t.start_at)}</small></span>
+        <i class="ap-kind" aria-hidden="true">${icon(TASK_KINDS, t.kind)}</i></span>
+      <b class="ap-title">${t.title}</b>
+      ${doctor && !t.title.includes(doctor) && html`<span class="ap-line">${doctor}</span>`}
+      ${place && html`<span class="ap-line">📍 ${place}</span>`}</button>
+    ${prep.length > 0 && html`<details class="ap-more"><summary>מה צריך להכין</summary><ul>${prep.map(x => html`<li>${x}</li>`)}</ul></details>`}
+    ${first && t.doctor_request && html`<details class="ap-more"><summary>מה הרופא ביקש</summary><p class="pre">${t.doctor_request}</p>${doc && html`<${DocChip} d=${doc} small />`}</details>`}
     ${store.can('write') && apptArrived(t) && html`<button type="button" class="btn small" onClick=${() => uploadForAppt(t)}>📎 העלאת מסמכים מהתור</button>`}
     <button type="button" class=${'ap-escort' + (t.escort ? '' : ' none')} onClick=${() => pickEscort(t)}>
-      <span>🤝 ${t.escort ? html`מלווה: <b>${personName(t.escort)}</b>` : 'עוד לא נקבע מלווה'}</span><u>${t.escort ? 'שינוי' : 'מי ילווה?'}</u></button>
+      ${t.escort ? html`<span><small>מלווה</small> <b>${personName(t.escort)}</b></span><u>שינוי</u>` : html`<b>מי ילווה?</b><u>לבחירה</u>`}</button>
   </article>`;
 }
 // תורים מהשבוע האחרון: כאן מעלים את מה שקיבלנו מהרופא, בלי לעבור למסך המסמכים
@@ -157,7 +159,7 @@ export function Home() {
   return html`<div class="home">
     <header class="hero">
       <div class="hero-brand"><span class="hero-photo"><img src="/images/aba.jpg" alt="אבא" width="96" height="96" onError=${e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('no-img'); }} /><i>💙</i></span><div><h1>אבא <span>360</span></h1><p class="hero-hello">שלום ${s.me.display_name || ''} · ${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <div class="hero-chips">${full && pending > 0 && html`<a class="hero-pill" href="#/review">✅ ${pending} ממתינים לאישור</a>`}<${PinAdd} /></div></div></div>
+        <div class="hero-chips">${full && pending > 0 && html`<a class="hero-pill" href="#/review">${pending} ממתינים לאישור</a>`}<${PinAdd} /></div></div></div>
       <${PinnedNotes} />
     </header>
     <${MissingVisitors} />

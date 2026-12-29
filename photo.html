@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>תמונה מהצ'אט</title>
+  <style>body { margin: 0; font: 16px Arial, sans-serif; } p { margin: .5rem; } img { display: block; max-width: 100%; margin: auto; }</style>
+  <script type="importmap">{ "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm" } }</script>
+</head>
+<body>
+<!-- תמונה אחת מהצ'אט, לפי מזהה ההודעה: photo.html#מזהה. מוצגת רק למשתמש מורשה שכבר מחובר (ההגנה במסד ובאחסון).
+     נועד לעוזר הממוחשב: פתיחה כאן לא מסמנת את הצ'אט כנקרא ולא נרשמת ככניסה לאתר. -->
+<p id="t">טוען…</p><img id="i" alt="">
+<script type="module">
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_KEY } from './js/config.js';
+const t = document.getElementById('t');
+addEventListener('hashchange', () => location.reload());
+try {
+  const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) throw new Error('צריך להיכנס קודם לאתר עם חשבון מורשה');
+  const { data: m, error } = await sb.from('family_chat').select('body,created_at,image_path').eq('id', location.hash.slice(1)).is('deleted_at', null).maybeSingle();
+  if (error) throw error;
+  if (!m || !m.image_path) throw new Error('לא נמצאה תמונה להודעה הזו');
+  const { data: u, error: e2 } = await sb.storage.from('family').createSignedUrl(m.image_path, 600);
+  if (e2) throw e2;
+  const i = document.getElementById('i'); i.onload = () => { t.textContent = m.body; }; i.onerror = () => { t.textContent = 'התמונה לא נטענה'; }; i.src = u.signedUrl;
+} catch (e) { t.textContent = e.message || 'שגיאה'; }
+</script>
+</body>
+</html>

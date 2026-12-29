@@ -30,6 +30,8 @@ import { startGallery } from './gallery.js';
 import { startPush, stopPush } from './push.js';
 import { Me } from './pages/me.js';
 import { Review, pendingItems } from './pages/review.js';
+import { Devices } from './pages/devices.js';
+import { PushGate } from './push-gate.js';
 
 const NAV = [
   ['dashboard', 'מסך ראשי', '🏠', Home],
@@ -52,6 +54,7 @@ const NAV = [
   ['family', 'בני משפחה', '👨‍👩‍👦', Family],
   ['history', 'היסטוריה ושחזור', '🕓', History],
   ['activity', 'פעילות משתמשים', '📊', Activity],
+  ['devices', 'התראות ומכשירים', '🔔', Devices],
   ['about', 'מדריך למשפחה', 'ℹ️', About],
   ['settings', 'גיבוי, ייצוא והגדרות', '⚙️', Settings],
 ];
@@ -121,7 +124,8 @@ function Shell() {
   const route = useRoute();
   const [menu, setMenu] = useState(false);
   const allowed = (s.can('read') ? NAV : NAV.filter(n => LIMITED.includes(n[0])))
-    .filter(n => n[0] !== 'activity' || (s.me && s.me.email === OWNER_EMAIL)); // רק לבעל המערכת
+    .filter(n => n[0] !== 'activity' || (s.me && s.me.email === OWNER_EMAIL)) // רק לבעל המערכת
+    .filter(n => n[0] !== 'devices' || s.can('admin'));
   const cur = allowed.find(n => n[0] === route[0]) || allowed[0];
   const Page = cur[3];
   const pendingCount = s.can('read') ? pendingItems().length : 0;
@@ -154,6 +158,7 @@ function Shell() {
       <${UpdateBar} />
       <main class="content"><${Page} route=${route} /></main>
     </div>
+    <${PushGate} />
   </div>`;
 }
 

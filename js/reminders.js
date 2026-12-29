@@ -44,10 +44,6 @@ function check() {
 }
 
 export function startReminders() {
-  if ('Notification' in window && Notification.permission === 'default') {
-    // בקשת הרשאה רק אחרי פעולה של המשתמש (דרישת הדפדפן)
-    addEventListener('click', () => Notification.requestPermission().catch(() => { }), { once: true });
-  }
   setTimeout(check, 4000);
   setInterval(check, 15 * 60 * 1000);
 }

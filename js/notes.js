@@ -9,6 +9,10 @@ export const _notesDebug = { st, emit };
 const put = r => { st.rows = [r, ...st.rows.filter(x => x.id !== r.id)].filter(x => !x.deleted_at); };
 const COLORS = [['yellow', 'צהוב'], ['pink', 'ורוד'], ['blue', 'תכלת'], ['green', 'ירוק'], ['purple', 'סגול']];
 const MAX = 200;
+const LIFE = 48 * 3600e3; // פתק נעלם מהמסך 48 שעות אחרי שננעץ או עודכן. הוא לא נמחק מהמסד
+const leftMs = n => +new Date(n.updated_at) + LIFE - Date.now();
+const alive = n => leftMs(n) > 0;
+const leftText = n => { const h = Math.ceil(leftMs(n) / 3600e3); return h <= 1 ? 'נעלם בעוד פחות משעה' : h === 2 ? 'נעלם בעוד שעתיים' : h > 24 ? 'נעלם בעוד יותר מיום' : `נעלם בעוד ${h} שעות`; };
 
 async function load() {
   const { data } = await sb.from('home_notes').select('*').is('deleted_at', null);
@@ -23,16 +27,24 @@ export async function startNotes() {
     emit();
   }).subscribe();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+  setInterval(emit, 60e3); // פתק שעברו 48 שעות נעלם גם כשהמסך פתוח
 }
 export function useNotes() {
   const [, setN] = useState(0);
   useEffect(() => { const f = () => setN(n => n + 1); st.listeners.add(f); return () => st.listeners.delete(f); }, []);
-  return [...st.rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return st.rows.filter(alive).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
-export const myNote = () => st.rows.find(r => r.email === store.me.email) || null;
+const myRow = () => st.rows.find(r => r.email === store.me.email) || null;
+export const myNote = () => { const n = myRow(); return n && alive(n) ? n : null; };
 
 async function save(vals) {
   if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט');
+  const old = myRow();
+  if (old && !alive(old)) { // הפתק הקודם כבר נעלם: נשמר בצד, והחדש נרשם כפתק נפרד
+    const { error } = await sb.from('home_notes').update({ deleted_at: new Date().toISOString() }).eq('id', old.id);
+    if (error) throw error;
+    st.rows = st.rows.filter(r => r.id !== old.id);
+  }
   const cur = myNote();
   const row = { ...vals, updated_at: new Date().toISOString() };
   const { data, error } = cur ? await sb.from('home_notes').update(row).eq('id', cur.id).select().single()
@@ -70,6 +82,7 @@ function NoteForm() {
       <${ImageButton} cls="btn small" onFile=${async f => set({ image_path: await uploadFamilyImage(f, 'notes', 480) })}>🖼️ ${v.image_path ? 'החלפת תמונה' : 'תמונה קטנה'}</${ImageButton}>
       <small class="muted">${v.body.length}/${MAX}</small>
     </div>
+    <p class="muted small">הפתק נעלם לבד אחרי 48 שעות.${cur ? ' שמירה מחדש מתחילה את הזמן מהתחלה.' : ''}</p>
     <div class="form-actions"><button class="btn primary" disabled=${busy}>${busy ? 'שומר…' : '📌 לנעוץ'}</button>
       ${cur && html`<button type="button" class="btn" disabled=${busy} onClick=${unpin}>הסרת הפתק</button>`}</div>
   </form>`;
@@ -79,10 +92,10 @@ export const editNote = () => openModal(myNote() ? '📌 הפתק שלי' : '�
 function NoteView({ id }) {
   usePeople(); useNotes();
   const n = st.rows.find(r => r.id === id);
-  if (!n) return html`<p class="muted">הפתק הוסר.</p>`;
+  if (!n || !alive(n)) return html`<p class="muted">הפתק הוסר.</p>`;
   const img = familyUrl(n.image_path);
   return html`<div class=${'note-full n-' + n.color}>${img && html`<img src=${img} alt="" />`}<p class="pre">${n.body}</p>
-    <div class="note-by"><${Avatar} email=${n.email} size=${28} /> ${store.userName(n.email)} · ${fmtDate(n.updated_at)} ${fmtTime(n.updated_at)}</div></div>`;
+    <div class="note-by"><${Avatar} email=${n.email} size=${28} /> ${store.userName(n.email)} · ${fmtDate(n.updated_at)} ${fmtTime(n.updated_at)} · ${leftText(n)}</div></div>`;
 }
 function AllNotes() {
   const notes = useNotes();

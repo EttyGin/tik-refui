@@ -43,6 +43,13 @@ function Comment({ c }) {
         : html`<button type="button" class="link small cm-del" onClick=${() => setAsk(true)}>מחיקה</button>`)}</div></li>`;
 }
 
+async function sendComment(id, body) {
+  if (!navigator.onLine) { toast('כדי להגיב צריך חיבור לאינטרנט', 'err'); return false; }
+  const { data, error } = await sb.from('memory_comments').insert({ id: crypto.randomUUID(), memory_id: id, body }).select().single();
+  if (error) { toast('התגובה לא נשלחה: ' + errText(error), 'err'); return false; }
+  if (!st.rows.some(r => r.id === data.id)) st.rows = [...st.rows, data];
+  emit(); return true;
+}
 // רשימת התגובות ושורת הכתיבה, בתצוגה המלאה של פריט
 export function Comments({ id }) {
   const rows = useComments(id);
@@ -53,13 +60,9 @@ export function Comments({ id }) {
   async function send(e) {
     e.preventDefault();
     const body = text.trim(); if (!body || busy) return;
-    if (!navigator.onLine) { toast('כדי להגיב צריך חיבור לאינטרנט', 'err'); return; }
     setBusy(true);
-    const { data, error } = await sb.from('memory_comments').insert({ id: crypto.randomUUID(), memory_id: id, body }).select().single();
+    if (await sendComment(id, body)) change('');
     setBusy(false);
-    if (error) { toast('התגובה לא נשלחה: ' + errText(error), 'err'); return; }
-    if (!st.rows.some(r => r.id === data.id)) st.rows = [...st.rows, data];
-    change(''); emit();
   }
   return html`<section class="cms" aria-label="תגובות">
     <h3>💬 תגובות${rows.length ? ` (${rows.length})` : ''}</h3>
@@ -68,6 +71,20 @@ export function Comments({ id }) {
       <textarea rows="2" maxlength="1000" value=${text} onInput=${e => change(e.target.value)} onKeyDown=${e => e.stopPropagation()} placeholder="כתיבת תגובה…" aria-label="כתיבת תגובה"></textarea>
       <button class="btn primary" disabled=${busy || !text.trim()}>${busy ? 'שולח…' : 'שליחה'}</button></form>
   </section>`;
+}
+// בגלריה: התגובות בקטן מתחת לתמונה, ושורת כתיבה שנפתחת בלחיצה
+export function MiniComments({ id, onAll }) {
+  const rows = useComments(id);
+  const [open, setOpen] = useState(!!drafts.get(id));
+  const [text, setText] = useState(drafts.get(id) || '');
+  const [busy, setBusy] = useState(false);
+  const change = v => { setText(v); v ? drafts.set(id, v) : drafts.delete(id); };
+  async function submit(e) { e.preventDefault(); if (busy || !text.trim()) return; setBusy(true); if (await sendComment(id, text.trim())) { change(''); setOpen(false); } setBusy(false); }
+  return html`<div class="mini-cm">
+    ${rows.length > 2 && html`<button type="button" class="mini-all" onClick=${onAll}>לכל ${rows.length} התגובות</button>`}
+    ${rows.slice(-2).map(c => html`<p key=${c.id}><b>${store.userName(c.email)}</b> ${c.body}</p>`)}
+    ${open ? html`<form onSubmit=${submit}><input value=${text} maxlength="1000" placeholder="תגובה" aria-label="כתיבת תגובה" onInput=${e => change(e.target.value)} ref=${el => { if (el && !el.dataset.f) { el.dataset.f = 1; el.focus(); } }} /><button class="btn small primary" disabled=${busy || !text.trim()}>${busy ? '…' : 'שליחה'}</button></form>`
+      : html`<button type="button" class="mini-add" onClick=${() => setOpen(true)}>💬 להגיב</button>`}</div>`;
 }
 // מספר התגובות על כרטיס באלבום
 export function CommentCount({ id }) {

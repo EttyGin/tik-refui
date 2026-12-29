@@ -707,3 +707,43 @@ revoke all on public.memory_comments from authenticated;
 grant select, delete on public.memory_comments to authenticated;
 grant insert (id, memory_id, body) on public.memory_comments to authenticated;
 alter publication supabase_realtime add table public.memory_comments;
+
+-- ---------- 20. תמונות בצ'אט + device_status (v0.10.0): מצב ההתראות בכל מכשיר, למסך המנהל. שדות וטבלה חדשים בלבד ----------
+-- קבצי התמונות באחסון הפרטי "family", בתיקייה chat
+alter table public.family_chat add column if not exists image_path text check (image_path is null or image_path like 'chat/%');
+alter table public.family_chat add column if not exists image_w integer check (image_w between 1 and 20000);
+alter table public.family_chat add column if not exists image_h integer check (image_h between 1 and 20000);
+create policy fam_insert_chat on storage.objects for insert to authenticated
+  with check (bucket_id = 'family' and public.my_role() is not null and (storage.foldername(name))[1] = 'chat');
+create table public.device_status (
+  email text not null default public.my_email(),
+  device_id text not null check (char_length(device_id) between 8 and 64),
+  platform text not null default 'web' check (platform in ('app','web')),
+  device text check (char_length(device) <= 120),
+  notif text not null default 'unknown' check (notif in ('granted','denied','default','unsupported','unknown')),
+  battery_ok boolean,
+  push_registered boolean not null default false,
+  app_version text check (char_length(app_version) <= 40),
+  updated_at timestamptz not null default now(),
+  primary key (email, device_id)
+);
+alter table public.device_status enable row level security;
+create policy dev_select on public.device_status for select to authenticated using ((email = public.my_email() and public.my_role() is not null) or public.is_admin());
+create policy dev_insert on public.device_status for insert to authenticated with check (email = public.my_email() and public.my_role() is not null);
+create policy dev_update on public.device_status for update to authenticated
+  using (email = public.my_email() and public.my_role() is not null) with check (email = public.my_email());
+revoke all on public.device_status from anon;
+create or replace function public.device_status_touch() returns trigger language plpgsql set search_path = public as $$
+begin new.updated_at := now(); return new; end $$;
+revoke execute on function public.device_status_touch() from public, anon, authenticated;
+create trigger touch before insert or update on public.device_status for each row execute function public.device_status_touch();
+create or replace function public.admin_push_overview() returns table(email text, last_at timestamptz, tokens_android bigint, tokens_web bigint)
+language sql stable security definer set search_path = public as $$
+  select a.email,
+    greatest((select max(l.at) from login_log l where l.email = a.email), (select p.last_active_at from user_presence p where p.email = a.email)),
+    (select count(*) from push_tokens t where t.email = a.email and t.platform = 'android'),
+    (select count(*) from push_tokens t where t.email = a.email and t.platform = 'web')
+  from allowed_emails a where a.active and public.is_admin()
+$$;
+revoke execute on function public.admin_push_overview() from public, anon;
+grant execute on function public.admin_push_overview() to authenticated;

@@ -58,7 +58,7 @@ export async function uploadFamilyImage(file, folder, side, square) {
 
 // ---------- תמונת פרופיל ----------
 const HUES = [212, 152, 268, 28, 340, 188, 48, 300];
-const hue = e => HUES[[...(e || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length];
+export const hue = e => HUES[[...(e || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length];
 export function Avatar({ email, size = 32 }) {
   usePeople();
   const a = st.avatars.get(email);

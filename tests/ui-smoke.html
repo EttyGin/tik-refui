@@ -36,6 +36,7 @@ import { _visitsDebug, QUOTES } from '../js/family-corner.js';
 import { _commentsDebug } from '../js/comments.js';
 import { _galleryDebug } from '../js/gallery.js';
 import { _chatDebug } from '../js/pages/chat.js';
+import { _pushDebug } from '../js/push.js';
 import { treatmentStats, bloodTestDue } from '../js/derive.js';
 
 const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return toISODate(x); };
@@ -101,7 +102,22 @@ Object.assign(_commentsDebug.st, { started: true, rows: [
   { id: 'c1', memory_id: wr.id, email: 'mom@example.com', body: 'איזו כתיבה מענגת!', created_at: ago(90) },
   { id: 'c2', memory_id: wr.id, email: 'tester@example.com', body: 'תודה רבה\nשורה שנייה', created_at: ago(30) },
   { id: 'c3', memory_id: ph.id, email: 'brother@example.com', body: 'תמונה יפה '.repeat(20), created_at: ago(20) }] });
-window.__dbg = { comments: _commentsDebug, visits: _visitsDebug, QUOTES, gallery: _galleryDebug, people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
+// v0.10: צ'אט לדוגמה, תמונות ותגובות
+_chatDebug.chat.loaded = true;
+_chatDebug.chat.lastRead = ago(8);
+_chatDebug.chat.msgs = [
+  { id: 'm1', email: 'mom@example.com', body: 'שלום לכולם, מי יכול ללוות את אבא ביום חמישי?', created_at: ago(1500) },
+  { id: 'm2', email: 'brother@example.com', body: 'אני יכול', reply_to: 'm1', created_at: ago(1490) },
+  { id: 'm3', email: 'brother@example.com', body: 'צריך להביא את ההתחייבות מהקופה, והיא אמורה להגיע מחר בבוקר. אם היא לא תגיע נתקשר אליהם.', created_at: ago(1489) },
+  { id: 'm4', email: 'tester@example.com', body: 'תודה רבה!', reply_to: 'm2', created_at: ago(30) },
+  { id: 'm5', email: 'sis@example.com', body: '📷 תמונה', image_path: 'chat/a.jpg', image_w: 900, image_h: 1200, created_at: ago(20) },
+  { id: 'm6', email: 'tester@example.com', body: 'צילום של המכתב', image_path: 'chat/b.jpg', image_w: 1600, image_h: 900, reply_to: 'm5', created_at: ago(10) },
+  { id: 'm7', email: 'assistant@tik-refui.local', body: 'קראתי את המכתב.\nהתור ב־10:00.', created_at: ago(5) },
+];
+_chatDebug.chat.reacts = [{ message_id: 'm2', email: 'mom@example.com', emoji: '❤️' }, { message_id: 'm2', email: 'sis@example.com', emoji: '❤️' }, { message_id: 'm2', email: 'tester@example.com', emoji: '👍' }, { message_id: 'm4', email: 'brother@example.com', emoji: '🙏' }];
+_notesDebug.st.rows.push({ id: 'n2', email: 'mom@example.com', body: 'פתק ישן שצריך להיעלם', color: 'pink', image_path: null, created_at: ago(60 * 72), updated_at: ago(60 * 49), deleted_at: null });
+for (let i = 0; i < 4; i++) put('memories', { kind: 'photo', caption: i % 2 ? 'תמונה מאתמול' : '', storage_path: 'test/y' + i + '.jpg', mime_type: 'image/jpeg', created_at: iso(-1), created_by: 'brother@example.com' });
+window.__dbg = { push: _pushDebug, comments: _commentsDebug, visits: _visitsDebug, QUOTES, gallery: _galleryDebug, people: _peopleDebug, notes: _notesDebug, chat: _chatDebug };
 store.loaded = true; store.online = true; store.lastSync = new Date().toISOString();
 
 // שמירה בזיכרון בלבד

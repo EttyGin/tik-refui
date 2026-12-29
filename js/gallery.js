@@ -1,5 +1,7 @@
 // גלריה: חלון מהיר לתמונות המשותפות. משתמש באותו מאגר של "אלבום וכתבים" (memories), בלי כפילות.
-import { html, useState, useEffect, useStore, store, sb, toast } from './lib.js';
+import { html, useState, useEffect, useRef, useStore, store, sb, toast, toISODate, todayISO, daysBetween, fmtDate, fmtTime } from './lib.js';
+import { MiniComments } from './comments.js';
+import { ReactionCount } from './reactions.js';
 import { closeModal } from './components.js';
 import { useUrls, thumbPaths, Thumb, PhotoViewer, quickAddPhotos } from './pages/album.js';
 
@@ -37,8 +39,11 @@ export function useNewPhotos() {
 
 // החדשות למעלה, לפי זמן ההעלאה
 export const galleryPhotos = () => store.rows('memories').filter(m => m.kind === 'photo').sort((a, b) => b.created_at.localeCompare(a.created_at));
+const dayTitle = d => { const n = daysBetween(d, todayISO()); return n <= 0 ? 'היום' : n === 1 ? 'אתמול' : fmtDate(d); };
 export function Gallery() {
   useStore();
+  const from = useRef(st.loaded ? +new Date(st.seenAt || BASELINE) : Infinity).current; // מה היה חדש ברגע הפתיחה; הסימון נשאר עד שסוגרים
+  const isNew = m => m.created_by !== store.me.email && +new Date(m.created_at) > from;
   const [view, setView] = useState(-1);
   const [busy, setBusy] = useState('');
   const list = galleryPhotos();
@@ -56,9 +61,13 @@ export function Gallery() {
   }
   if (view >= 0 && list.length) return html`<div class="sheet"><button type="button" class="btn small gal-back" onClick=${() => setView(-1)}>→ לכל התמונות</button>
     <${PhotoViewer} list=${list.map(m => m.id)} start=${Math.min(view, list.length - 1)} /></div>`;
+  const days = []; // לפי זמן ההעלאה, מהחדש לישן
+  list.forEach((m, i) => { const d = toISODate(new Date(m.created_at)), g = days[days.length - 1]; if (g && g.d === d) g.items.push([m, i]); else days.push({ d, items: [[m, i]] }); });
   return html`<div class="sheet">
     ${store.can('write') && html`<label class=${'btn primary gal-add' + (busy ? ' busy' : '')}>${busy || '➕ הוספת תמונות'}<input type="file" accept="image/*" multiple class="sr-only" disabled=${!!busy} onChange=${add} /></label>`}
-    ${list.length ? html`<div class="gal-grid">${list.map((m, i) => html`<button type="button" key=${m.id} class="gal-item" aria-label=${m.caption || 'תמונה'} onClick=${() => setView(i)}><${Thumb} m=${m} url=${url} /></button>`)}</div>`
+    ${list.length ? days.map(g => html`<section key=${g.d} class="gal-day"><h3>${dayTitle(g.d)}</h3><div class="gal-grid">${g.items.map(([m, i]) => html`<article key=${m.id} class=${'gal-card' + (isNew(m) ? ' new' : '')}>
+        <button type="button" class="gal-item" aria-label=${m.caption || 'תמונה'} onClick=${() => setView(i)}><${Thumb} m=${m} url=${url} />${isNew(m) && html`<i class="gal-new">חדש</i>`}</button>
+        <div class="gal-info"><small>${m.created_by ? store.userName(m.created_by) + ' · ' : ''}${fmtTime(m.created_at)} <${ReactionCount} id=${m.id} /></small>${m.caption && html`<p class="gal-cap">${m.caption}</p>`}<${MiniComments} id=${m.id} onAll=${() => setView(i)} /></div></article>`)}</div></section>`)
       : html`<p class="muted">עדיין אין תמונות. אפשר להוסיף את הראשונה.</p>`}
     <div class="form-actions"><a class="btn" href="#/album" onClick=${closeModal}>לאלבום המלא: סרטונים וכתבים ←</a></div></div>`;
 }
