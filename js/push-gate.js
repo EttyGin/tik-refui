@@ -1,4 +1,5 @@
 // בקשת אישור להתראות ולהחרגה מחיסכון בסוללה. מופיעה בכל כניסה מחדש, עד שהכול מאושר.
+// בדפדפן רגיל היא מוצגת רק כשהתראות הדפדפן מוגדרות (webReady); עד אז אפשר לאשר מהאזור האישי.
 import { html, useState, useEffect } from './lib.js';
 import { usePush, inApp, webReady, can, callApp, askApp, askWeb, enableWeb, checkDevice } from './push.js';
 
@@ -45,7 +46,7 @@ export function PushGate() {
     document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
   }, []);
   const need = missing(p);
-  if (!need || closed) return null;
+  if (!need || closed || !(inApp() || webReady())) return null;
   return html`<div class="gate-back"><section class="gate" role="dialog" aria-modal="true" aria-label=${need === 'battery' ? 'חיסכון בסוללה' : 'אישור התראות'}>
     <h2>${need === 'battery' ? '🔋 עוד צעד אחד' : '🔔 התראות מאבא 360'}</h2>
     <${PushFix} />
